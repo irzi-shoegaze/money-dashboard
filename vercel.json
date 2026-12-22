@@ -1,1 +1,1 @@
-{ "buildCommand": "node scripts/migrate.mjs && next build" }
+{ "buildCommand": "node scripts/migrate.mjs && next build", "regions": ["dub1"] }
