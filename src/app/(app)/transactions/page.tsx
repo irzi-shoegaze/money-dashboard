@@ -44,7 +44,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
   if (since) query = query.gte("date", since);
   if (to) query = query.lte("date", to);
 
-  const [{ data, count, error }, cats, { data: accounts, error: acctError }, tags, totals, checks] = await Promise.all([
+  const [{ data, count, error }, cats, { data: accounts, error: acctError }, tags, totals, checks, { data: goals }] = await Promise.all([
     query,
     categories(),
     supabase.from("accounts").select("id, name, custom_name, mask, owner_label, manual").order("name"),
@@ -53,6 +53,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
     supabase.rpc("txn_totals", { q: q ?? null, cat: category ?? null, acct: account ?? null, tag: tag ?? null, start_date: since ?? null, end_date: to ?? null }).single<{ money_out: number; money_in: number }>(),
     // "Is this right?" rows at the top, own rows from the last 90 days (lib/unsure.ts).
     fetchChecks(supabase, user!.id, ymd(now)),
+    supabase.from("savings_goals").select("id, name").eq("user_id", user!.id).is("archived_at", null).order("created_at"),
   ]);
   if (error || acctError || totals.error) throw new Error((error ?? acctError ?? totals.error)!.message);
   const txns = withAccountNames((data ?? []) as unknown as Txn[]);
@@ -107,7 +108,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
             </tr>
           </thead>
           <tbody>
-            {txns.filter((t) => !pairs.hidden.has(t.id)).map((t) => <TxnRow key={t.id} t={t} cats={cats} allTags={tags} to={pairs.to.get(t.id)} />)}
+            {txns.filter((t) => !pairs.hidden.has(t.id)).map((t) => <TxnRow key={t.id} t={t} cats={cats} allTags={tags} goals={(goals ?? []) as { id: string; name: string }[]} to={pairs.to.get(t.id)} />)}
           </tbody>
         </table>
         {!txns.length && (

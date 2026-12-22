@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, ChartPie, Ellipsis, House, Landmark, MessageCircle, Monitor, Moon, Sun } from "lucide-react";
+import { ArrowLeftRight, ChartPie, Ellipsis, House, Landmark, MessageCircle, Monitor, Moon, Sun, Target } from "lucide-react";
 import Link from "next/link";
 import type { ComponentType } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -13,11 +13,12 @@ import { DonateLink, DonatePrompt } from "@/components/Donate";
 // Spending holds Budgets and Recurring as tabs. More holds the rest: the Plan pages (Optimize, Bonuses, Cards) and connecting an AI.
 // Debt has a page but no link to it. Every page keeps its own URL.
 type Icon = ComponentType<{ size?: number; strokeWidth?: number }>;
-const LINKS: { href: string; label: string; icon: Icon }[] = [
+const LINKS: { href: string; label: string; icon: Icon; phone?: false }[] = [
   { href: "/", label: "Beranda", icon: House },
   { href: "/spending", label: "Pengeluaran", icon: ChartPie },
   { href: "/transactions", label: "Transaksi", icon: ArrowLeftRight },
-  { href: "/accounts", label: "Akun", icon: Landmark },
+  { href: "/goals", label: "Target", icon: Target },
+  { href: "/accounts", label: "Akun", icon: Landmark, phone: false }, // no room in the phone bar: it is under Lainnya there
   { href: "/more", label: "Lainnya", icon: Ellipsis },
 ];
 const SPENDING = [{ href: "/spending", label: "Ringkasan" }, { href: "/budgets", label: "Budget" }, { href: "/recurring", label: "Langganan" }];
@@ -27,7 +28,7 @@ const tabsOf = (path: string) => [SPENDING, PLAN].find((g) => g.some((t) => unde
 const sectionOf = (path: string) => (SPENDING.some((t) => under(path, t.href)) ? "/spending" : PLAN.some((t) => under(path, t.href)) ? "/more" : LINKS.find((l) => under(path, l.href))?.href ?? (under(path, "/connect-ai") || under(path, "/debt") ? "/more" : undefined));
 
 const TITLES: Record<string, string> = {
-  "/": "Beranda", "/transactions": "Transaksi", "/spending": "Pengeluaran", "/budgets": "Budget", "/recurring": "Langganan", "/plan": "Money plan",
+  "/": "Beranda", "/transactions": "Transaksi", "/spending": "Pengeluaran", "/budgets": "Budget", "/recurring": "Langganan", "/goals": "Target menabung", "/plan": "Money plan",
   "/optimize": "Optimize", "/bonuses": "Bonuses", "/cards": "Cards", "/accounts": "Akun", "/accounts/add": "Tambah akun", "/settings": "Pengaturan", "/more": "Lainnya", "/debt": "Debt", "/connect-ai": "Hubungkan AI", "/go-live": "Use your real bank",
 };
 
@@ -89,12 +90,13 @@ export function SectionTabs({ cards = true }: { cards?: boolean }) {
 
 function PhoneBar({ section }: { section?: string }) {
   const assistant = useAssistant();
+  const here = section === "/accounts" ? "/more" : section;
   const cell = "flex flex-col items-center gap-0.5 text-[10.5px] py-1.5 rounded-xl";
   return (
     <nav aria-label="Menu utama" className="fixed bottom-0 inset-x-0 z-30 md:hidden bg-surface border-t border-line grid grid-cols-6 px-1 pt-1 pb-[max(6px,env(safe-area-inset-bottom))]">
-      {LINKS.map(({ href, label, icon: Icon }) => (
-        <Link key={href} href={href} prefetch aria-current={href === section ? "page" : undefined} className={`${cell} ${href === section ? "text-ink font-medium" : "text-muted"}`}>
-          <Icon size={21} strokeWidth={href === section ? 2 : 1.6} />
+      {LINKS.filter((l) => l.phone !== false).map(({ href, label, icon: Icon }) => (
+        <Link key={href} href={href} prefetch aria-current={href === here ? "page" : undefined} className={`${cell} ${href === here ? "text-ink font-medium" : "text-muted"}`}>
+          <Icon size={21} strokeWidth={href === here ? 2 : 1.6} />
           {label}
         </Link>
       ))}

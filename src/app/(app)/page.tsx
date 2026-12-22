@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { loadGoals } from "@/lib/goals-data";
+import { recentPay } from "@/lib/pay-data";
 import { Suspense } from "react";
 import { CategoryCheck, type Checks } from "@/components/CategoryCheck";
 import { CountryBanner } from "@/components/CountryPicker";
@@ -8,10 +10,11 @@ import { Merchant } from "@/components/Merchant";
 import { PayFound } from "@/components/PayFound";
 import { PayQuestion } from "@/components/PayQuestion";
 import { ReceiptCapture } from "@/components/ReceiptCapture";
+import { PaySplit } from "@/components/PaySplit";
 import { SyncButton } from "@/components/PlaidButtons";
 import { TxnList } from "@/components/TxnList";
 import { WeekCard } from "@/components/WeekCard";
-import { categories, getUser, moneyByMonth, today, TXN_SELECT, withAccountNames, type Txn } from "@/lib/data";
+import { categories, getUser, moneyByMonth, today, typicalMonthly, TXN_SELECT, withAccountNames, type Txn } from "@/lib/data";
 import { dateLabel, moneyUnit, money0, monthStart, ymd } from "@/lib/format";
 import { ladder } from "@/lib/plan";
 import { myPlanFacts } from "@/lib/plan-facts";
@@ -46,6 +49,35 @@ async function PayCheck({ uid, today, notPay }: { uid: string; today: string; no
 async function AskPay({ profile }: { profile: Record<string, unknown> }) {
   if (ladder(await myPlanFacts()).spare != null) return null;
   return <section className="card p-5 space-y-3"><p className="font-medium">Berapa gajimu?</p><PayQuestion profile={profile} /></section>;
+}
+
+// Payday: how to split it. Then the goals, each with how far it is.
+async function Goals({ uid, today }: { uid: string; today: string }) {
+  const { supabase } = await getUser();
+  const [{ goals, alloc }, typical] = await Promise.all([loadGoals(supabase, uid, today), typicalMonthly(supabase, uid, today)]);
+  const pay = await recentPay(supabase, uid, today, typical?.income ?? null);
+  const live = goals.filter((g) => !g.archived_at);
+  return (
+    <>
+      {alloc && pay && alloc.hidden_txn !== pay.id && <PaySplit key={JSON.stringify(alloc)} alloc={alloc} goals={live.filter((g) => !g.progress.reached).map((g) => ({ id: g.id, name: g.name }))} pay={pay} usual={null} closable />}
+      {!!live.length && (
+        <section className="card p-5 space-y-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-sm text-muted">Target menabung</span>
+            <Link href="/goals" className="text-sm text-muted hover:text-ink">Lihat semua</Link>
+          </div>
+          <ul className="space-y-3 text-sm">
+            {live.slice(0, 3).map((g) => (
+              <li key={g.id} className="space-y-1.5">
+                <div className="flex justify-between gap-3"><span className="truncate">{g.name}</span><span className="tabular text-muted shrink-0">{money0(g.progress.saved)} dari {money0(g.target)}</span></div>
+                <div className="h-1.5 rounded-full bg-line overflow-hidden" aria-hidden><div className="h-full rounded-full" style={{ width: `${g.progress.percent}%`, background: g.color }} /></div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
 }
 
 // Home is for a glance: what you have, what went out this month, what's coming up, what you spent last.
@@ -108,6 +140,7 @@ export default async function Dashboard() {
       <Suspense fallback={null}><PayCheck uid={uid} today={day} notPay={(user?.user_metadata?.not_pay as string[] | undefined) ?? []} /></Suspense>
       <Suspense fallback={null}><AskPay profile={profile ?? {}} /></Suspense>
       <Suspense fallback={null}><HomeCheck checks={checks} /></Suspense>
+      <Suspense fallback={null}><Goals uid={uid} today={day} /></Suspense>
       <WeekCard />
 
       <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2 items-start">

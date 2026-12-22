@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Dropdown } from "@/components/Dropdown";
+import { tagGoal } from "@/components/Goals";
 import { CategoryIcon } from "@/components/Icons";
 import { Merchant } from "@/components/Merchant";
 import { Modal } from "@/components/Modal";
@@ -18,12 +19,13 @@ import { useMoney } from "@/components/Money";
 
 type Patch = Partial<Pick<Txn, "category_id" | "note" | "ignored" | "tags">> & { checked_at?: string };
 
-export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]; allTags?: string[]; to?: string }) {
+export function TxnRow({ t, cats, allTags = [], goals = [], to }: { t: Txn; cats: Category[]; allTags?: string[]; goals?: { id: string; name: string }[]; to?: string }) {
   const { dayLabel, dateLabel, money, signed } = useMoney();
   const router = useRouter();
   const [ignored, setIgnored] = useState(t.ignored);
   const [noteOpen, setNoteOpen] = useState(!!t.note);
   const [catId, setCatId] = useState(t.category_id ?? "");
+  const [goal, setGoal] = useState(t.goal_deposits?.goal_id ?? "");
   const [sheet, setSheet] = useState(false);
   const [rule, setRule] = useState<Draft | null>(null);
   const [tags, setTags] = useState(t.tags ?? []);
@@ -98,6 +100,15 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
     if (!res?.ok) return toast("Gagal menandai. Coba lagi.");
     setSheet(false);
     toast(`${name} masuk daftar langganan`);
+    router.refresh();
+  }
+
+  async function putInGoal(next: string) {
+    const prev = goal, prevCat = catId, savings = cats.find((c) => c.key === "SAVINGS")?.id;
+    setGoal(next);
+    if (next && savings) setCatId(savings);
+    if (!(await tagGoal(t, next, savings))) return setGoal(prev), setCatId(prevCat), toast("Gagal menyimpan. Coba lagi.");
+    toast(next ? `Masuk ke ${goals.find((g) => g.id === next)?.name}` : "Dikeluarkan dari target");
     router.refresh();
   }
 
@@ -211,6 +222,12 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
               <span className="block text-sm font-medium">Kategori</span>
               <Dropdown label="Kategori" value={catId} options={options} onChange={setCategory} placeholder="Tanpa kategori" searchable footer={ruleLink} />
             </div>
+            {!!goals.length && t.amount > 0 && !t.recurring_id && (
+              <div className="space-y-1.5">
+                <span className="block text-sm font-medium">Target menabung</span>
+                <Dropdown label="Target menabung" value={goal} onChange={putInGoal} placeholder="Bukan setoran target" options={[{ value: "", label: "Bukan setoran target" }, ...goals.map((g) => ({ value: g.id, label: g.name }))]} />
+              </div>
+            )}
             <div className="space-y-1.5">
               <span className="block text-sm font-medium">Tag</span>
               <TagEditor value={tags} onChange={saveTags} all={allTags} />

@@ -30,14 +30,15 @@ export type Txn = {
   category: Category | null;
   receipt_path?: string | null; // only on the Transactions page (TXN_DETAIL)
   receipt_items?: { name: string; qty: number | null; price: number | null }[] | null;
+  goal_deposits?: { goal_id: string } | null; // the savings goal it went to; only on the Transactions page
   account: { id: string; name: string; custom_name?: string | null; mask: string | null; included: boolean; owner_label?: string | null } | null;
 };
 
 export const TXN_SELECT =
   "id, date, amount, name, merchant_name, custom_name, logo_url, pending, note, ignored, tags, manual, currency, my_amount, recurring_id, category_id, plaid_category, category:categories(id, key, label, icon, color, kind), account:accounts(id, name, custom_name, mask, included, owner_label)";
 
-// With the receipt. Never used by the AI tools: what a receipt says stays out of the chat.
-export const TXN_DETAIL = `${TXN_SELECT}, receipt_path, receipt_items`;
+// With the receipt and the savings goal. Never used by the AI tools: what a receipt says stays out of the chat.
+export const TXN_DETAIL = `${TXN_SELECT}, receipt_path, receipt_items, goal_deposits(goal_id)`;
 
 // Account names: the user's rename (custom_name, migration 0013) wins over the bank's name.
 export const accountName = (a: { name: string; custom_name?: string | null }) => a.custom_name || a.name;

@@ -3,6 +3,7 @@ import { DonateLink } from "@/components/Donate";
 import Link from "next/link";
 
 const PAGES = [
+  { href: "/accounts", label: "Akun", what: "Saldo rekening, tunai, dan tabungan." },
   { href: "/plan", label: "Money plan", what: "Langkah berikutnya untuk uangmu, plus Optimize." },
 ];
 
