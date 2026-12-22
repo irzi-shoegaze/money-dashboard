@@ -73,7 +73,7 @@ export function readError(reply: string): string | null {
   if (/usage limit/i.test(reply)) return "Kuota paket AI-mu sedang habis. Coba lagi nanti atau isi manual.";
   if (/too many requests/i.test(reply)) return "Model gratisnya sedang ramai. Coba lagi sebentar atau isi manual.";
   if (/out of credits/i.test(reply)) return "Kredit OpenRouter-mu habis. Pilih model gratis atau isi manual.";
-  if (/doesn't recognise/i.test(reply)) return "Belum ada model yang cocok untuk membaca foto. Pilih model lain di Hubungkan AI atau isi manual.";
+  if (/doesn't recognise/i.test(reply)) return "Tidak ada model yang bisa membaca foto tanpa menyimpannya. Pilih model lain di Hubungkan AI atau isi manual.";
   if (/could not reach/i.test(reply)) return "AI-nya tidak bisa dihubungi. Pastikan sudah berjalan, atau isi manual.";
   return null;
 }

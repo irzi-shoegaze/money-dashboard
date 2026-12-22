@@ -49,6 +49,16 @@ cd ~/broke && claude
 
 If you make something others would want, send a pull request.
 
+## This fork: Indonesia
+
+- Rupiah, Indonesian dates and labels, and everyday categories (Kosan, Kirim Orang Tua, Langganan).
+- **Tambah dari foto:** a receipt or QRIS screenshot becomes a transaction, after you check every field.
+- **Langganan:** repeating charges, what they cost a month, and only your part of shared ones.
+- **Target:** savings goals with a projection, and a suggested split when your pay comes in.
+- **Impor mutasi rekening:** CSV with Indonesian columns. No bank's format is assumed: check the columns, or map them yourself.
+
+Plaid isn't needed in Indonesia. Leave its keys empty.
+
 ## Banks
 
 **Banks in other countries (all optional, keys on the Setup page):** Plaid (US, Canada), Akahu (New Zealand), Enable Banking (UK, Europe), Basiq (Australia), Belvo (Brazil). Each shows only for that country. Enable Banking, Basiq and Belvo are built from their public docs and tested against stand-ins, so test against the vendor's sandbox before relying on them. Anywhere else, people import a CSV, OFX, QIF or PDF statement.
@@ -58,6 +68,8 @@ In test mode, press **Use a test bank**, or pick any bank in Plaid Link with use
 ## How AI stays private
 
 Every AI path goes through one gate. A cloud model gets a summary: rounded amounts, names replaced by tokens. Full detail goes only to a local model. You can turn AI off in Settings. Each answer runs with no way to change your data.
+
+One exception, only when you ask for it: **Tambah dari foto** sends that one photo to the AI named on the button, so it can read it. Nothing else from your account goes with it, and nothing is saved until you confirm. The photo is kept in a private bucket in your own Supabase project. On OpenRouter, broke asks for providers that don't keep or train on it.
 
 ## Scripts
 
