@@ -3,7 +3,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { modelsFor, type ModelOption, type ProviderId } from "./models.ts";
 
 export type { ProviderId };
@@ -72,17 +72,19 @@ export function configured(env: Env, s: CliState): ProviderInfo[] {
 }
 
 // The dev server's PATH may not include where these CLIs install, so check the usual spots too.
+// Windows: PATH is split on ";" and programs end in .exe. A .cmd shim (npm installs) can't be started without a shell, so it doesn't count.
 export function findBin(name: string, env: Env = process.env): string | null {
-  const dirs = [...(env.PATH ?? "").split(":"), join(homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", join(homedir(), ".npm-global/bin")];
-  for (const d of dirs) if (d && existsSync(join(d, name))) return join(d, name);
+  const file = process.platform === "win32" ? `${name}.exe` : name;
+  const dirs = [...(env.PATH ?? env.Path ?? "").split(delimiter), join(homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", join(homedir(), ".npm-global/bin")];
+  for (const d of dirs) if (d && existsSync(join(d, file))) return join(d, file);
   return null;
 }
 
-// Only what the CLIs need to find their login (USER: the macOS keychain). Drops server secrets and
-// ANTHROPIC_API_KEY / OPENAI_API_KEY, which would switch the CLIs to API billing.
+// Only what the CLIs need to find their login (USER: the macOS keychain; USERPROFILE and APPDATA on Windows). Drops
+// server secrets and ANTHROPIC_API_KEY / OPENAI_API_KEY, which would switch the CLIs to API billing.
 export const cleanEnv = (): NodeJS.ProcessEnv => {
   const env: NodeJS.ProcessEnv = { NODE_ENV: "production", HOME: homedir(), PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: process.env.LANG ?? "en_US.UTF-8" };
-  for (const k of ["USER", "LOGNAME", "TMPDIR", "SHELL"]) if (process.env[k]) env[k] = process.env[k];
+  for (const k of ["USER", "LOGNAME", "TMPDIR", "SHELL", "USERPROFILE", "USERNAME", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "SYSTEMROOT", "COMSPEC", "PATHEXT", "TEMP", "TMP", "CLAUDE_CODE_GIT_BASH_PATH"]) if (process.env[k]) env[k] = process.env[k];
   return env;
 };
 
