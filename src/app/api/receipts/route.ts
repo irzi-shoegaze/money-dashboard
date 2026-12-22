@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { imageType, dropPhotos, savePhoto, sweepPhotos } from "@/lib/receipt-store";
+import { imageType, dropPhotos, ownPath, savePhoto, sweepPhotos } from "@/lib/receipt-store";
 import { saveFoundRecurring } from "@/lib/recurring-save";
 import { sameOrigin } from "@/lib/setup";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -31,11 +31,17 @@ export async function POST(request: Request) {
   try { raw = JSON.parse(String(form?.get("fields") ?? "")); } catch { /* answered below */ }
   const f = Fields.safeParse(raw);
   if (!f.success) return no("Nama, jumlah, dan tanggal harus diisi.");
-  const file = form?.get("photo");
-  if (!(file instanceof Blob) || file.size > 5 * 1024 * 1024) return no("Foto tidak ada atau lebih dari 5 MB.");
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const type = imageType(bytes);
-  if (!type) return no("Foto harus JPG, PNG, atau WebP.");
+  // queue: the photo is already here, waiting in line. Otherwise it comes with the form.
+  const queue = form?.get("queue"), file = form?.get("photo");
+  let bytes: Uint8Array | null = null, type: ReturnType<typeof imageType> = null;
+  if (typeof queue === "string") {
+    if (!/^[0-9a-f-]{36}$/.test(queue)) return no("Foto tidak ditemukan.");
+  } else {
+    if (!(file instanceof Blob) || file.size > 5 * 1024 * 1024) return no("Foto tidak ada atau lebih dari 5 MB.");
+    bytes = new Uint8Array(await file.arrayBuffer());
+    type = imageType(bytes);
+    if (!type) return no("Foto harus JPG, PNG, atau WebP.");
+  }
 
   // The account and category must be the person's own (or a built-in category). Read through their session, so RLS applies too.
   let account = f.data.account_id;
@@ -55,9 +61,15 @@ export async function POST(request: Request) {
   if (!acct) return no("Akun itu tidak ditemukan.");
   if (cat && !cat.data) return no("Kategori itu tidak ditemukan.");
 
-  let path: string;
-  try {
-    path = await savePhoto(user.id, bytes, type);
+  let path: string, waiting: Record<string, unknown> | null = null;
+  if (typeof queue === "string") {
+    // Taking the row out is what claims it, so pressing save twice can't record it twice.
+    const { data } = await createAdminClient().from("receipt_queue").delete().eq("id", queue).eq("user_id", user.id).select().maybeSingle();
+    if (!data || !ownPath(user.id, data.path)) return no("Foto ini sudah disimpan atau dihapus.", 409);
+    waiting = data;
+    path = data.path;
+  } else try {
+    path = await savePhoto(user.id, bytes!, type!);
   } catch (e) {
     console.error("[broke] receipt upload:", e instanceof Error ? e.message : e);
     return no("Gagal menyimpan foto, jadi transaksinya belum dicatat. Coba lagi.", 500);
@@ -69,7 +81,8 @@ export async function POST(request: Request) {
   }).select("id").single();
   if (error) {
     console.error("[broke] receipt transaction:", error.message);
-    await dropPhotos([path]); // no transaction, no photo left behind
+    if (waiting) await createAdminClient().from("receipt_queue").insert(waiting); // back in line, nothing lost
+    else await dropPhotos([path]); // no transaction, no photo left behind
     return no("Gagal mencatat transaksi. Coba lagi.", 500);
   }
   await saveFoundRecurring(user.id).catch((e) => console.error("[broke] recurring:", e instanceof Error ? e.message : e));

@@ -30,13 +30,15 @@ export async function dropPhotos(paths: string[]) {
   return !error;
 }
 
-/** Deletes photos no transaction points at any more (their account or transactions were deleted). */
+/** Deletes photos that no transaction or place in the reading queue points at any more. */
 export async function sweepPhotos(userId: string): Promise<boolean> {
   const { data: files, error } = await bucket().list(userId, { limit: 1000 });
   if (error || !files?.length) return !error;
   const { data: rows, error: e2 } = await createAdminClient().from("transactions").select("receipt_path").eq("user_id", userId).not("receipt_path", "is", null).limit(1000);
   if (e2 || (rows?.length ?? 0) >= 1000) return false; // can't tell which are in use: keep them all
-  const used = new Set((rows ?? []).map((r) => r.receipt_path as string));
+  const { data: queue, error: e3 } = await createAdminClient().from("receipt_queue").select("path").eq("user_id", userId);
+  if (e3) return false;
+  const used = new Set([...(rows ?? []).map((r) => r.receipt_path as string), ...queue.map((r) => r.path as string)]);
   // A photo saved in the last few minutes may still be waiting for its transaction.
   const gone = files.filter((f) => !rows?.length || !f.created_at || Date.now() - Date.parse(f.created_at) > 5 * 60_000).map((f) => `${userId}/${f.name}`).filter((p) => !used.has(p));
   if (!(await dropPhotos(gone))) return false;

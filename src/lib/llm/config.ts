@@ -10,7 +10,7 @@ export type { ProviderId };
 export type HowTo = { text: string; href?: string; command?: string };
 /** model: what the panel shows (the local model's id). models: what the user can pick besides the default. */
 /** found: what this computer has, in plain words, for the Connect your AI screen. action: the button that fixes it. */
-export type ProviderInfo = { id: ProviderId; label: string; model: string | null; models: ModelOption[]; ready: boolean; reason?: string; howTo?: HowTo[]; found?: string; action?: string; helper?: boolean };
+export type ProviderInfo = { id: ProviderId; label: string; model: string | null; models: ModelOption[]; ready: boolean; reason?: string; howTo?: HowTo[]; found?: string; action?: string; helper?: boolean; photos?: boolean };
 export type Env = Record<string, string | undefined>;
 export type CliState = {
   claude: { installed: boolean; loggedIn: boolean; plan?: string };

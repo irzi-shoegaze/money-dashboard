@@ -6,6 +6,10 @@ import type { ProviderInfo } from "@/lib/llm/config";
 import { choiceOf, validModel, type ModelChoice } from "@/lib/llm/models";
 import { runOpenAICompat } from "@/lib/llm/openai-compat";
 import { compatRun } from "@/lib/llm/providers";
+import { builtInCategories, claimReceipt, failReceipt } from "@/lib/receipt-queue";
+import { receiptPrompt } from "@/lib/receipt";
+import { ownPath, readPhoto } from "@/lib/receipt-store";
+import { createAdminClient } from "@/utils/supabase/admin";
 import type { ChatImage } from "@/lib/llm/shared";
 import type { Facts, Move } from "@/lib/plan";
 import { bankEvent, levelFor, mask, modeOf, newNames, ph, planSummary, unmask, unmaskStream, type AiMode, type Level, type Names } from "@/lib/privacy";
@@ -125,6 +129,31 @@ export function receiptProvider(providers: ProviderInfo[], user: Who): Picked | 
   if (saved) return withModel(saved, choice.model);
   const p = READS_PHOTOS.map((id) => can.find((x) => x.id === id)).find(Boolean);
   return p ? withModel(p, null) : null;
+}
+
+/** The AI app on the person's own computer that reads photos left in line. Ready or not: a photo may wait until it is on. */
+export function queueReader(providers: ProviderInfo[], user: Who): ProviderInfo | null {
+  return aiMode(user) === "summary" ? providers.find((p) => p.helper && p.photos && p.id === "claude") ?? null : null;
+}
+
+/** The next photo in line, for the helper: that photo, the same prompt as readReceipt, nothing else. The mode is read again
+ * here, so switching AI off stops photos already waiting. */
+export async function receiptForHelper(userId: string) {
+  const { data: { user } } = await createAdminClient().auth.admin.getUserById(userId);
+  if (!user || aiMode(user) !== "summary") return null;
+  const row = await claimReceipt(userId);
+  if (!row) return null;
+  const { data: photo } = ownPath(userId, row.path) ? await readPhoto(row.path) : { data: null };
+  if (!photo) {
+    await failReceipt(userId, row.id, "Fotonya tidak ditemukan. Hapus lalu foto ulang.");
+    return null;
+  }
+  const choice = savedChoice(user);
+  return {
+    id: row.id, kind: "receipt" as const, provider: "claude", model: choice?.provider === "claude" ? choice.model : null,
+    system: receiptPrompt(await builtInCategories(userId), row.day), prompt: "Read this photo.",
+    image: { mime: photo.type || "image/jpeg", data: Buffer.from(await photo.arrayBuffer()).toString("base64") },
+  };
 }
 
 /** The model's raw reply for one photo. The caller treats it as data (lib/receipt.ts). */

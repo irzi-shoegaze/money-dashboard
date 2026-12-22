@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { categories, today as userToday } from "@/lib/data";
 import { ymd } from "@/lib/format";
-import { aiMode, readReceipt, receiptProvider } from "@/lib/llm/gate";
+import { aiMode, queueReader, readReceipt, receiptProvider } from "@/lib/llm/gate";
 import { providersFor } from "@/lib/llm/providers";
 import { parseImages } from "@/lib/llm/shared";
 import { parseReceipt, readError, receiptPrompt } from "@/lib/receipt";
@@ -21,8 +21,9 @@ const WHY: Record<string, string> = {
 export async function GET() {
   const { data: { user } } = await (await createClient()).auth.getUser();
   if (!user) return no("Belum masuk.", 401);
-  const p = receiptProvider(await providersFor(user.id), user);
-  return NextResponse.json(p ? { provider: p.label, local: p.id === "local" } : { provider: null, reason: WHY[aiMode(user)] });
+  const all = await providersFor(user.id);
+  const p = receiptProvider(all, user), q = queueReader(all, user);
+  return NextResponse.json({ ...(p ? { provider: p.label, local: p.id === "local" } : { provider: null, reason: WHY[aiMode(user)] }), ...(q && { queue: { label: q.label, online: q.ready } }) });
 }
 
 /** Reads one photo the person chose to send. Nothing is saved here: the answer fills the confirm screen. */

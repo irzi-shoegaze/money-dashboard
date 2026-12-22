@@ -93,7 +93,7 @@ export default async function Dashboard() {
   // Own rows only: an account a partner shares is on the Accounts page, not in your totals.
   const [{ data: recent }, { data: accounts }, { data: noRate }, { data: bills }, rows, cats] = await Promise.all([
     supabase.from("transactions").select(TXN_SELECT).eq("user_id", uid).order("date", { ascending: false }).order("id").limit(5),
-    supabase.from("accounts").select("id, name, custom_name, mask, type, subtype, current_balance:home_balance, included").eq("user_id", uid),
+    supabase.from("accounts").select("id, name, custom_name, mask, type, subtype, current_balance:home_balance, included").eq("user_id", uid).order("name"),
     supabase.rpc("fx_missing"),
     supabase.from("recurring").select("id, merchant_name, custom_name, logo_url, average_amount:home_average, next_date").eq("user_id", uid).eq("active", true).eq("is_income", false).neq("status", "TOMBSTONED").gte("next_date", day).lte("next_date", soon).order("next_date").limit(4),
     moneyByMonth(supabase, ymd(monthStart(now))),

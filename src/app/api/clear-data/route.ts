@@ -8,7 +8,7 @@ import { createClient } from "@/utils/supabase/server";
 // Settings, Database, "Clear my data": the signed-in user's money data, and nobody else's. Bank connections are revoked
 // at Plaid first, then deleted (accounts, transactions, bills and holdings cascade). Sign-in, profile answers, categories
 // and the AI connection stay, so they can link again or use a test bank straight away.
-const TABLES = ["accounts", "transactions", "recurring", "budgets", "rules", "plans", "savings_goals", "pay_allocations", "checkins", "chat_threads", "bookmarks"];
+const TABLES = ["accounts", "transactions", "receipt_queue", "recurring", "budgets", "rules", "plans", "savings_goals", "pay_allocations", "checkins", "chat_threads", "bookmarks"];
 
 export async function POST(request: Request) {
   const { data: { user } } = await (await createClient()).auth.getUser();

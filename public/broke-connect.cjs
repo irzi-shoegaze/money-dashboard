@@ -1,5 +1,6 @@
 // Connects your own AI app to your hosted copy of broke. Node only, no install. It asks your site for questions, runs them
-// through Claude Code or opencode with every tool off, in an empty folder, and sends back the text. Your AI login never
+// through Claude Code or opencode with every tool off, in an empty folder, and sends back the text. It also reads receipt
+// photos you put in line on your site, with Claude Code, the same way. Your AI login never
 // leaves this computer. Usage: node broke-connect.cjs <your site> [one-time code]. Ctrl+C stops it.
 const { spawn, execFile } = require("node:child_process");
 const { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } = require("node:fs");
@@ -35,7 +36,7 @@ const output = (bin, args, e) => new Promise((res) => execFile(bin, args, { env:
 async function findClis() {
   const clis = [];
   const claude = findBin("claude");
-  if (claude && /"loggedIn":\s*true/.test(await output(claude, ["auth", "status"], env))) clis.push({ id: "claude" });
+  if (claude && /"loggedIn":\s*true/.test(await output(claude, ["auth", "status"], env))) clis.push({ id: "claude", photos: true });
   const opencode = findBin("opencode");
   const models = opencode ? (await output(opencode, ["models"], OPENCODE_ENV)).split("\n").map((s) => s.trim()).filter(Boolean) : [];
   if (models.length) clis.push({ id: "opencode", models });
@@ -54,6 +55,32 @@ function runClaude(job, onText, stop) {
   let wrote = false;
   child.stdout.on("data", (d) => { wrote = true; onText(d.toString()); });
   return new Promise((res) => child.on("close", (c) => res(wrote && c === 0)));
+}
+
+// Reads one receipt photo. The picture goes in on stdin, never through a file.
+function runClaudePhoto(job, onText, stop) {
+  const model = safeModel(job.model);
+  const args = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--restricted", "--tools", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--permission-mode", "dontAsk", "--system-prompt", String(job.system), ...(model ? ["--model", model] : [])];
+  const child = spawn(findBin("claude"), args, { cwd: WORK, env, stdio: ["pipe", "pipe", "ignore"] });
+  stop(() => child.kill());
+  child.stdin.on("error", () => {});
+  child.stdin.end(JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text: job.prompt }, { type: "image", source: { type: "base64", media_type: job.image.mime, data: job.image.data } }] } }) + "\n");
+  let buf = "", ok = false;
+  child.stdout.on("data", (d) => { buf += d.toString(); });
+  return new Promise((res) => {
+    child.on("error", () => res(false));
+    child.on("close", () => {
+      for (const l of buf.split("\n")) {
+        let ev = null;
+        try { ev = JSON.parse(l); } catch { continue; }
+        if (ev.type !== "result") continue;
+        const text = String(ev.result ?? "");
+        ok = !ev.is_error && !!text;
+        onText(ok ? text : /limit|usage/i.test(text) ? "usage limit" : /log ?in|auth|sign/i.test(text) ? "isn't signed in" : "");
+      }
+      res(ok);
+    });
+  });
 }
 
 function runOpencode(job, onText, stop) {
@@ -99,6 +126,8 @@ async function main() {
   console.log(`Connected to ${site} with ${clis.map((c) => c.id).join(" and ")}. Leave this open. Press Ctrl+C to stop.`);
 
   const post = (path, body) => fetch(`${site}/api/ai/helper/${path}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  // Asks every 2 s for two minutes after something happened, then every 10 s, so leaving it on all day costs the site little.
+  let busyAt = Date.now();
   for (;;) {
     let job = null;
     try {
@@ -106,7 +135,22 @@ async function main() {
       if (res.status === 403) { console.error("This helper was replaced. Get a new command from Connect your AI."); process.exit(1); }
       if (res.ok) job = (await res.json()).job;
     } catch { /* offline for a moment: try again */ }
-    if (!job) { await new Promise((r) => setTimeout(r, 2000)); continue; }
+    if (!job) { await new Promise((r) => setTimeout(r, Date.now() - busyAt < 120_000 ? 2000 : 10_000)); continue; }
+    busyAt = Date.now();
+    if (job.kind === "receipt") {
+      let text = "", kill = () => {};
+      const tooLong = setTimeout(() => kill(), 270_000);
+      const ok = await runClaudePhoto(job, (t) => { text += t; }, (k) => { kill = k; });
+      clearTimeout(tooLong);
+      // The laptop may be on a shaky connection: try a few times before giving the photo back.
+      for (let i = 0; i < 4; i++) {
+        const res = await post("answer", { id: job.id, kind: "receipt", text, status: ok ? "done" : "failed" }).catch(() => null);
+        if (res && res.status < 500) break;
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+      busyAt = Date.now();
+      continue;
+    }
     if (!clis.some((c) => c.id === job.provider)) { await post("answer", { id: job.id, status: "failed" }); continue; }
 
     // Send the answer in small batches, in order. A 410 means the person left, so stop the AI app.

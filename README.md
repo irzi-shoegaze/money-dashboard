@@ -69,7 +69,7 @@ In test mode, press **Use a test bank**, or pick any bank in Plaid Link with use
 
 Every AI path goes through one gate. A cloud model gets a summary: rounded amounts, names replaced by tokens. Full detail goes only to a local model. You can turn AI off in Settings. Each answer runs with no way to change your data.
 
-One exception, only when you ask for it: **Tambah dari foto** sends that one photo to the AI named on the button, so it can read it. Nothing else from your account goes with it, and nothing is saved until you confirm. The photo is kept in a private bucket in your own Supabase project. On OpenRouter, broke asks for providers that don't keep or train on it.
+One exception, only when you ask for it: **Tambah dari foto** sends that one photo to the AI named on the button, so it can read it. Nothing else from your account goes with it, and nothing is saved until you confirm. On a hosted copy, **Baca nanti dengan Claude** keeps the photo in line until your own computer is on and connected, then Claude reads it there. The photo is kept in a private bucket in your own Supabase project. On OpenRouter, broke asks for providers that don't keep or train on it.
 
 ## Scripts
 

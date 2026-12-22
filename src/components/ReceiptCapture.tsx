@@ -4,7 +4,7 @@
 import { Camera, ImageUp, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Dropdown } from "@/components/Dropdown";
 import { Modal } from "@/components/Modal";
 import { useMoney } from "@/components/Money";
@@ -12,10 +12,12 @@ import { categoryOptions } from "@/components/RuleForm";
 import { toast } from "@/components/Toast";
 import type { Category } from "@/lib/data";
 import type { Receipt, ReceiptItem } from "@/lib/receipt";
+import type { Queued } from "@/lib/receipt-queue";
 import { createClient } from "@/utils/supabase/client";
 
 type Acct = { id: string; label: string };
-type Reader = { provider: string | null; local?: boolean; reason?: string };
+type Queue = { items: Queued[]; online: boolean };
+type Reader = { provider: string | null; local?: boolean; reason?: string; queue?: { label: string; online: boolean } };
 const LAST = "receipt-account";
 const localToday = () => new Date().toLocaleDateString("en-CA");
 
@@ -40,13 +42,15 @@ async function shrink(file: File): Promise<Blob> {
 const dataUrl = (b: Blob) => new Promise<string>((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = fail; r.readAsDataURL(b); });
 
 // "Tambah dari foto": choose or take a photo, press read (only then is it sent, to the AI named on the button), check every
-// field, save. Skipping the AI keeps the photo and leaves the fields to you.
+// field, save. Skipping the AI keeps the photo and leaves the fields to you. On a hosted copy the photo can also wait in line
+// for Claude on your own computer; what it read shows up under the button, to check and save.
 export function ReceiptCapture({ accounts, cats, primary = false }: { accounts: Acct[]; cats: Category[]; primary?: boolean }) {
   const { currency: home, typed, parseAmount, money, dayLabel } = useMoney();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<"pick" | "reading" | "form">("pick");
-  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [photo, setPhoto] = useState<{ blob?: Blob; url: string; queue?: string } | null>(null);
+  const [line, setLine] = useState<Queue>({ items: [], online: false });
   const [reader, setReader] = useState<Reader | null>(null);
   const [warn, setWarn] = useState("");
   const [err, setErr] = useState("");
@@ -62,6 +66,15 @@ export function ReceiptCapture({ accounts, cats, primary = false }: { accounts: 
     if (!open || reader) return;
     fetch("/api/receipts/read").then((r) => (r.ok ? r.json() : null)).then((r) => setReader(r ?? { provider: null, reason: "Isi datanya manual." })).catch(() => setReader({ provider: null, reason: "Isi datanya manual." }));
   }, [open, reader]);
+
+  const loadLine = useCallback(() => fetch("/api/receipts/queue").then((r) => (r.ok ? r.json() : null)).then((r: Queue | null) => { if (r) setLine(r); }).catch(() => {}), []);
+  useEffect(() => { void loadLine(); }, [loadLine]);
+  const pending = line.items.some((i) => i.status === "waiting" || i.status === "reading");
+  useEffect(() => {
+    if (!pending) return;
+    const t = setInterval(() => { if (!document.hidden) void loadLine(); }, line.online ? 5000 : 30_000);
+    return () => clearInterval(t);
+  }, [pending, line.online, loadLine]);
 
   const show = (n: number, cur: string) => (cur === "IDR" ? typed(String(Math.round(n))) : String(n).replace(".", ","));
   const account = () => {
@@ -86,21 +99,45 @@ export function ReceiptCapture({ accounts, cats, primary = false }: { accounts: 
       setErr("File itu tidak bisa dibuka sebagai gambar. Pakai JPG atau PNG.");
     }
   }
+  async function later() {
+    if (!photo?.blob) return;
+    setBusy(true); setErr("");
+    const form = new FormData();
+    form.set("photo", photo.blob, "struk.jpg");
+    const res = await fetch("/api/receipts/queue", { method: "POST", body: form }).catch(() => null);
+    if (!res?.ok) return setBusy(false), setErr(((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Gagal menyimpan foto. Coba lagi.");
+    toast(reader?.queue?.online ? "Claude sedang membaca fotonya" : "Foto masuk antrean. Claude membacanya saat laptopmu menyala");
+    close();
+    void loadLine();
+  }
+  async function act(id: string, method: "POST" | "DELETE") {
+    const res = await fetch(`/api/receipts/queue/${id}`, { method }).catch(() => null);
+    if (!res?.ok) toast("Gagal. Coba lagi.");
+    void loadLine();
+  }
+  // Opens a photo from the line in the same form, filled in when it has been read.
+  function check(q: Queued) {
+    setPhoto({ url: `/api/receipts/queue/${q.id}`, queue: q.id });
+    if (q.receipt) fill(q.receipt); else manual();
+    setOpen(true);
+  }
+  function fill(r: NonNullable<Queued["receipt"]>) {
+    setF({ ...blank, name: r.merchant ?? "", amount: r.total ? show(r.total, r.currency) : "", date: r.date ?? "", out: r.direction === "out", account: account(), category: r.category_id ?? "", currency: r.currency, items: r.items });
+    const missing = [!r.merchant && "nama", !r.total && "jumlah", !r.date && "tanggal"].filter(Boolean);
+    setWarn(missing.length ? `Bagian ini tidak terbaca, tolong isi: ${missing.join(", ")}.` : "");
+    setStep("form");
+  }
   const manual = (why = "") => { setF({ ...blank, account: account() }); setWarn(why); setStep("form"); };
 
   async function read() {
-    if (!photo) return;
+    if (!photo?.blob) return;
     setStep("reading");
     abort.current = new AbortController();
     try {
       const res = await fetch("/api/receipts/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ image: await dataUrl(photo.blob) }), signal: abort.current.signal });
       const body = (await res.json().catch(() => null)) as { receipt?: Receipt & { category_id: string | null }; error?: string } | null;
       if (!res.ok || !body?.receipt) return manual(body?.error ?? "Gagal membaca foto. Isi manual, fotonya tetap disimpan.");
-      const r = body.receipt;
-      setF({ ...blank, name: r.merchant ?? "", amount: r.total ? show(r.total, r.currency) : "", date: r.date ?? "", out: r.direction === "out", account: account(), category: r.category_id ?? "", currency: r.currency, items: r.items });
-      const missing = [!r.merchant && "nama", !r.total && "jumlah", !r.date && "tanggal"].filter(Boolean);
-      setWarn(missing.length ? `Bagian ini tidak terbaca, tolong isi: ${missing.join(", ")}.` : "");
-      setStep("form");
+      fill(body.receipt);
     } catch {
       if (!abort.current?.signal.aborted) manual("Gagal membaca foto. Isi manual, fotonya tetap disimpan.");
     }
@@ -126,7 +163,8 @@ export function ReceiptCapture({ accounts, cats, primary = false }: { accounts: 
     if (!f.date) return setErr("Isi tanggalnya dulu.");
     setBusy(true); setErr("");
     const form = new FormData();
-    form.set("photo", photo.blob, "struk.jpg");
+    if (photo.queue) form.set("queue", photo.queue);
+    else form.set("photo", photo.blob!, "struk.jpg");
     form.set("fields", JSON.stringify({ name: f.name, amount, out: f.out, date: f.date, currency: f.currency, account_id: f.account, category_id: f.category || null, note: f.note || null, items: f.items.filter((i) => i.name.trim()) }));
     const res = await fetch("/api/receipts", { method: "POST", body: form }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { error?: string } | null;
@@ -134,6 +172,7 @@ export function ReceiptCapture({ accounts, cats, primary = false }: { accounts: 
     try { localStorage.setItem(LAST, f.account); } catch {}
     toast(`${f.name.trim()} dicatat, ${money(amount, f.currency)}`);
     close();
+    void loadLine();
     router.refresh();
   }
   const item = (i: number, patch: Partial<ReceiptItem>) => setF({ ...f, items: f.items.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
@@ -141,6 +180,28 @@ export function ReceiptCapture({ accounts, cats, primary = false }: { accounts: 
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={`${primary ? "btn-primary" : "btn"} inline-flex items-center gap-1.5`}><Camera size={15} /> Tambah dari foto</button>
+      {!!line.items.length && (
+        <section className="card w-full mt-3 p-4 text-left" aria-label="Antrean struk">
+          <p className="text-sm font-medium">Antrean struk</p>
+          {pending && <p className="text-sm text-muted">{line.online ? "Claude di komputermu sedang membacanya." : "Dibaca saat laptopmu menyala dan tersambung."}</p>}
+          <ul className="mt-2">
+            {line.items.map((q) => (
+              <li key={q.id} className="flex flex-wrap items-center gap-3 border-t border-line py-3 last:pb-0">
+                <img src={`/api/receipts/queue/${q.id}`} alt="" loading="lazy" className="size-11 shrink-0 rounded-lg object-cover bg-canvas" />
+                <span className="min-w-0 flex-1 basis-40 text-sm">
+                  <span className="block truncate font-medium">{q.receipt?.merchant ?? "Foto struk"}{q.receipt?.total ? `, ${money(q.receipt.total, q.receipt.currency)}` : ""}</span>
+                  <span className="block text-muted">{q.status === "ready" ? "Sudah dibaca, belum disimpan" : q.status === "failed" ? q.error : q.status === "reading" ? "Sedang dibaca" : "Menunggu"}</span>
+                </span>
+                <span className="flex flex-wrap items-center gap-2">
+                  {q.status === "failed" && <button type="button" onClick={() => act(q.id, "POST")} className="btn">Coba lagi</button>}
+                  <button type="button" onClick={() => check(q)} className={q.status === "ready" ? "btn-primary" : "btn"}>{q.status === "ready" ? "Cek dan simpan" : "Isi manual"}</button>
+                  <button type="button" aria-label="Hapus foto dari antrean" onClick={() => { if (window.confirm("Hapus foto ini dari antrean?")) void act(q.id, "DELETE"); }} className="p-2 rounded-full text-muted hover:text-bad"><X size={16} /></button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {open && (
         <Modal label="Tambah dari foto" onClose={close}>
           <div className="space-y-4">
@@ -164,11 +225,13 @@ export function ReceiptCapture({ accounts, cats, primary = false }: { accounts: 
                     <p className="text-sm text-muted">
                       {reader.provider
                         ? reader.local ? "Foto dibaca model di komputermu sendiri." : `Foto ini akan dikirim ke ${reader.provider} hanya untuk dibaca. Kalau tidak mau, isi manual.`
+                        : reader.queue ? `Foto disimpan di database pribadimu, lalu dikirim ke ${reader.queue.label} di komputermu hanya untuk dibaca. ${reader.queue.online ? "Komputermu sedang tersambung." : "Komputermu sedang mati, jadi fotonya menunggu dulu."}`
                         : <>{reader.reason} <Link href="/connect-ai" className="underline underline-offset-2">Hubungkan AI</Link></>}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {reader.provider && <button type="button" onClick={read} className="btn-primary">Baca dengan {reader.provider}</button>}
-                      <button type="button" onClick={() => manual()} className={reader.provider ? "btn" : "btn-primary"}>Isi manual</button>
+                      {reader.queue && <button type="button" disabled={busy} onClick={later} className={reader.provider ? "btn" : "btn-primary"}>{busy ? "Menyimpan..." : `${reader.queue.online ? "Baca" : "Baca nanti"} dengan ${reader.queue.label}${reader.provider ? " di komputer" : ""}`}</button>}
+                      <button type="button" onClick={() => manual()} className={reader.provider || reader.queue ? "btn" : "btn-primary"}>Isi manual</button>
                     </div>
                   </div>
                 )}

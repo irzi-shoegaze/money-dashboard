@@ -12,10 +12,11 @@ import { createAdminClient } from "@/utils/supabase/admin";
 // which isn't safe for prompts that come from a website, so those stay local-copy only.
 export const HELPER_CLIS: ProviderId[] = ["claude", "opencode"];
 const LABEL: Partial<Record<ProviderId, string>> = { claude: "Claude", opencode: "opencode" };
-const ONLINE_MS = 20_000;
+const ONLINE_MS = 30_000; // an idle helper asks every 10 s
 const CODE_MS = 10 * 60_000;
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
-export type HelperCli = { id: ProviderId; models?: string[] };
+/** photos: this helper can read a receipt photo (older copies of the script only take text). */
+export type HelperCli = { id: ProviderId; models?: string[]; photos?: boolean };
 
 /** The one-time code for the command the Connect your AI page shows. A new code signs out any earlier helper. */
 export async function newPairCode(userId: string) {
@@ -45,7 +46,7 @@ export async function helperProviders(userId: string): Promise<ProviderInfo[]> {
   const { data } = await createAdminClient().from("ai_helpers").select("clis, last_seen").eq("user_id", userId).maybeSingle();
   const online = !!data?.last_seen && Date.now() - new Date(data.last_seen).getTime() < ONLINE_MS;
   return ((data?.clis ?? []) as HelperCli[]).filter((c) => HELPER_CLIS.includes(c.id)).map((c) => ({
-    id: c.id, label: LABEL[c.id]!, model: "On your computer", models: modelsFor(c.id, c.models ?? []), ready: online, helper: true,
+    id: c.id, label: LABEL[c.id]!, model: "On your computer", models: modelsFor(c.id, c.models ?? []), ready: online, helper: true, photos: !!c.photos,
     found: online ? "Connected to your computer" : "Your computer isn't connected",
     reason: online ? undefined : "Your computer isn't connected. Open Connect your AI and run the command again.",
   }));
@@ -88,7 +89,7 @@ export async function runViaHelper(o: { userId: string; provider: ProviderId; mo
       }
       if (data!.status === "done") return;
       if (data!.status === "failed") return o.emit(`${LABEL[o.provider]} couldn't answer that one. Try again in a moment.`);
-      if (data!.status === "pending" && Date.now() - start > 15_000) return o.emit("Your computer isn't connected. Open Connect your AI and run the command again.");
+      if (data!.status === "pending" && Date.now() - start > 25_000) return o.emit("Your computer isn't connected. Open Connect your AI and run the command again.");
     }
     if (!o.signal?.aborted) o.emit("\n\nThat took too long. Try again in a moment.");
   } finally {
