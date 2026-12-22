@@ -7,6 +7,7 @@ import { GoLiveCard } from "@/components/GoLiveCard";
 import { Merchant } from "@/components/Merchant";
 import { PayFound } from "@/components/PayFound";
 import { PayQuestion } from "@/components/PayQuestion";
+import { ReceiptCapture } from "@/components/ReceiptCapture";
 import { SyncButton } from "@/components/PlaidButtons";
 import { TxnList } from "@/components/TxnList";
 import { WeekCard } from "@/components/WeekCard";
@@ -60,14 +61,15 @@ export default async function Dashboard() {
   // Own rows only: an account a partner shares is on the Accounts page, not in your totals.
   const [{ data: recent }, { data: accounts }, { data: noRate }, { data: bills }, rows, cats] = await Promise.all([
     supabase.from("transactions").select(TXN_SELECT).eq("user_id", uid).order("date", { ascending: false }).order("id").limit(5),
-    supabase.from("accounts").select("type, subtype, current_balance:home_balance, included").eq("user_id", uid),
+    supabase.from("accounts").select("id, name, custom_name, mask, type, subtype, current_balance:home_balance, included").eq("user_id", uid),
     supabase.rpc("fx_missing"),
     supabase.from("recurring").select("id, merchant_name, logo_url, average_amount:home_average, next_date").eq("user_id", uid).eq("active", true).eq("is_income", false).neq("status", "TOMBSTONED").gte("next_date", day).lte("next_date", soon).order("next_date").limit(4),
     moneyByMonth(supabase, ymd(monthStart(now))),
     categories(),
   ]);
 
-  if (!accounts?.length) return <EmptyBank />;
+  const own = (accounts ?? []).filter((a) => a.type !== "investment").map((a) => ({ id: a.id as string, label: `${a.custom_name || a.name}${a.mask ? ` ··${a.mask}` : ""}` }));
+  if (!accounts?.length) return <EmptyBank><ReceiptCapture accounts={[]} cats={cats} primary /><Link href="/transactions" className="text-sm underline underline-offset-2">Catat transaksi</Link></EmptyBank>;
 
   const txns = withAccountNames((recent ?? []) as unknown as Txn[]);
   type Acct = { type: string; subtype: string | null };
@@ -91,6 +93,8 @@ export default async function Dashboard() {
       <GoLiveCard country={profile?.country} userId={user?.id} />
       {!profile?.country && <CountryBanner profile={profile ?? {}} />}
       {!!noRate?.length && <p className="card px-5 py-3 text-sm text-muted">Total belum termasuk uang dalam {(noRate as string[]).join(", ")}, karena kursnya belum tersedia.</p>}
+
+      <div className="px-1"><ReceiptCapture accounts={own} cats={cats} primary /></div>
 
       <section className={`card overflow-hidden grid grid-cols-2 ${tiles.length >= 4 ? "@3xl:grid-cols-4" : tiles.length === 3 ? "@3xl:grid-cols-3" : ""}`}>
         {tiles.map((t) => (

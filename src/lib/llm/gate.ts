@@ -1,12 +1,16 @@
 import "server-only";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { allRows, displayName } from "@/lib/data";
+import { runClaudeCode } from "@/lib/llm/claude-code";
 import type { ProviderInfo } from "@/lib/llm/config";
 import { choiceOf, validModel, type ModelChoice } from "@/lib/llm/models";
+import { runOpenAICompat } from "@/lib/llm/openai-compat";
+import { compatRun } from "@/lib/llm/providers";
+import type { ChatImage } from "@/lib/llm/shared";
 import type { Facts, Move } from "@/lib/plan";
 import { bankEvent, levelFor, mask, modeOf, newNames, ph, planSummary, unmask, unmaskStream, type AiMode, type Level, type Names } from "@/lib/privacy";
 
-// The one gate every AI path goes through: chat, the MCP tools route, check-ins and the money plan.
+// The one gate every AI path goes through: chat, the MCP tools route, check-ins, the money plan and receipt photos.
 // The mode lives in user_metadata.ai_mode. Off: no model call at all. Summary only: the default, and all a cloud
 // model ever gets. On this Mac only: full detail, but only for the local model.
 
@@ -107,4 +111,33 @@ export async function planForModel(supabase: SupabaseClient, user: Who & { id: s
   if (levelOf(user, provider) === "full") return { facts, candidates, restore: (t: string) => t };
   const names = await namesFor(supabase, user.id);
   return { ...planSummary(facts, candidates, names), restore: (t: string) => unmask(t, names) };
+}
+
+// Receipt photos: the one exception to "a cloud model gets the summary only", and a narrow one. One photo the person picked,
+// sent when they press the button that names this AI, with nothing else from their account. The model gets no tools and its
+// reply only fills a form. Off: never. On this computer only: the local model or nothing.
+const READS_PHOTOS = ["claude", "openrouter", "local"];
+export function receiptProvider(providers: ProviderInfo[], user: Who): Picked | null {
+  const mode = aiMode(user);
+  if (mode === "off") return null;
+  const can = providers.filter((p) => p.ready && !p.helper && READS_PHOTOS.includes(p.id) && (mode !== "local" || p.id === "local"));
+  const choice = savedChoice(user), saved = choice && can.find((p) => p.id === choice.provider);
+  if (saved) return withModel(saved, choice.model);
+  const p = READS_PHOTOS.map((id) => can.find((x) => x.id === id)).find(Boolean);
+  return p ? withModel(p, null) : null;
+}
+
+/** The model's raw reply for one photo. The caller treats it as data (lib/receipt.ts). */
+export async function readReceipt(user: { id: string } & NonNullable<Who>, provider: Picked, system: string, image: ChatImage, signal?: AbortSignal) {
+  if (receiptProvider([provider], user)?.id !== provider.id) throw new Error("This AI may not read photos in the current mode");
+  let out = "";
+  const emit = (t: string) => void (out += t);
+  const messages = [{ role: "user" as const, content: "Read this photo.", images: [image] }];
+  if (provider.id === "claude") await runClaudeCode({ messages, system, emit, signal, model: provider.use, noTools: true });
+  else await runOpenAICompat({
+    ...(await compatRun(provider, user.id)), label: provider.label, system, messages, tools: [], emit, signal,
+    // OpenRouter: only hosts that don't keep or train on what they're sent.
+    ...(provider.id === "openrouter" && { extra: { provider: { data_collection: "deny" } } }),
+  });
+  return out;
 }

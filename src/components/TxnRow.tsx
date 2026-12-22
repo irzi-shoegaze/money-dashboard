@@ -1,8 +1,8 @@
 "use client";
 
-import { Ban, NotebookPen, Trash2, Wand2, X } from "lucide-react";
+import { Ban, NotebookPen, ReceiptText, Trash2, Wand2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Dropdown } from "@/components/Dropdown";
 import { CategoryIcon } from "@/components/Icons";
 import { Merchant } from "@/components/Merchant";
@@ -18,7 +18,7 @@ import { useMoney } from "@/components/Money";
 type Patch = Partial<Pick<Txn, "category_id" | "note" | "ignored" | "tags">> & { checked_at?: string };
 
 export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]; allTags?: string[]; to?: string }) {
-  const { dayLabel, dateLabel, signed } = useMoney();
+  const { dayLabel, dateLabel, money, signed } = useMoney();
   const router = useRouter();
   const [ignored, setIgnored] = useState(t.ignored);
   const [noteOpen, setNoteOpen] = useState(!!t.note);
@@ -26,7 +26,6 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
   const [sheet, setSheet] = useState(false);
   const [rule, setRule] = useState<Draft | null>(null);
   const [tags, setTags] = useState(t.tags ?? []);
-  const actions = useRef<HTMLTableCellElement>(null);
   const name = displayName(t);
   // A partner's shared row is read-only here: RLS lets you see it, not change it.
   const mine = !t.account?.owner_label;
@@ -77,7 +76,14 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
     });
   }
 
+  // The photo goes first: if that fails the transaction stays, so nothing is left behind unseen.
+  async function removePhoto() {
+    const res = await fetch(`/api/receipts/${t.id}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) toast("Gagal menghapus foto. Coba lagi.");
+    return !!res?.ok;
+  }
   async function remove() {
+    if (t.receipt_path && !(await removePhoto())) return;
     const { data, error } = await createClient().from("transactions").delete().eq("id", t.id).select("id");
     if (error || !data?.length) return toast("Gagal menghapus.");
     setSheet(false);
@@ -96,13 +102,12 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
   }
 
 
-  // On narrow layouts the category and action columns are hidden, so tapping the row opens a sheet instead.
-  const narrow = () => !!actions.current && getComputedStyle(actions.current).display === "none";
+  // Tapping the row opens its details; on narrow layouts that is also where the category and the actions are.
 
   return (
     <tr
-      onClick={(e) => narrow() && !(e.target as HTMLElement).closest("input,button,select") && setSheet(true)}
-      className={`row-hover border-b border-line last:border-0 ${ignored ? "text-muted" : ""}`}
+      onClick={(e) => !(e.target as HTMLElement).closest("input,button,select,dialog") && setSheet(true)}
+      className={`row-hover cursor-pointer border-b border-line last:border-0 ${ignored ? "text-muted" : ""}`}
     >
       <td className="pl-4 @2xl:pl-6 pr-2 py-3 tabular">{dateLabel(t.date, { month: "numeric", day: "numeric" })}</td>
       <td className="px-2 py-3">
@@ -139,8 +144,9 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
         /> : <span className="inline-flex items-center gap-2.5"><CategoryIcon icon={cat?.icon} color={cat?.color} size={30} />{label(catId)}</span>}
         {rule && <RuleDialog initial={rule} cats={cats} allTags={allTags} onClose={() => setRule(null)} onDone={(msg) => { setRule(null); toast(msg); router.refresh(); }} />}
       </td>
-      <td ref={actions} className="px-2 py-3 hidden @2xl:table-cell">
+      <td className="px-2 py-3 hidden @2xl:table-cell">
         {mine && <div className="flex gap-1 text-muted">
+          {t.receipt_path && <button title="Lihat struk" aria-label={`Lihat struk ${name}`} onClick={() => setSheet(true)} className="p-2.5 rounded-lg text-ink hover:bg-[var(--hover)]"><ReceiptText size={17} /></button>}
           <TagButton tags={tags} all={allTags} label={`Tag ${name}`} onSave={saveTags} />
           <button title="Tambah catatan" aria-label={`Tambah catatan ke ${name}`} onClick={() => setNoteOpen(true)} className={`p-2.5 rounded-lg hover:bg-[var(--hover)] hover:text-ink ${t.note ? "text-ink" : ""}`}><NotebookPen size={17} /></button>
           <button
@@ -165,7 +171,7 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
   // A plain render function, not a component, so the inputs keep focus across re-renders.
   function renderSheet() {
     return (
-      <Modal label={name} onClose={() => setSheet(false)} sheet className="space-y-5">
+      <Modal label={name} onClose={() => setSheet(false)} className="space-y-5">
         <div className="flex items-center gap-3">
           <Merchant name={name} logo={t.logo_url} color={cat?.color} icon={cat?.icon} />
           <div className="flex-1 min-w-0">
@@ -177,6 +183,18 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
         </div>
         {mine ? (
           <>
+            {t.receipt_path && (
+              <div className="space-y-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <a href={`/api/receipts/${t.id}`} target="_blank" rel="noreferrer"><img src={`/api/receipts/${t.id}`} alt={`Struk ${name}`} className="w-full max-h-72 object-contain rounded-2xl bg-canvas" /></a>
+                {!!t.receipt_items?.length && (
+                  <ul className="text-sm space-y-1">
+                    {t.receipt_items.map((x, i) => <li key={i} className="flex justify-between gap-3"><span className="truncate">{x.qty && x.qty !== 1 ? `${x.qty} x ` : ""}{x.name}</span>{x.price != null && <span className="tabular text-muted">{money(x.price, t.currency)}</span>}</li>)}
+                  </ul>
+                )}
+                <button type="button" onClick={async () => { if (await removePhoto()) { toast("Foto dihapus"); router.refresh(); } }} className="text-sm text-muted underline underline-offset-2 hover:text-bad">Hapus foto</button>
+              </div>
+            )}
             <div className="space-y-1.5">
               <span className="block text-sm font-medium">Kategori</span>
               <Dropdown label="Kategori" value={catId} options={options} onChange={setCategory} placeholder="Tanpa kategori" searchable footer={ruleLink} />

@@ -28,8 +28,8 @@ export async function EmptyBank({ title = "Mulai catat uangmu", body = "Impor mu
         {choices.bank === "plaid" && <LinkBankButton label={investOnly ? "Link a bank or card" : "Link a bank"} primary />}
         {choices.sandbox && <LinkBankButton sandbox label="Use a test bank (sandbox)" />}
         {choices.sandbox && <TestModeNote />}
-        {choices.demo && <DemoBankButton primary={!choices.bank && !choices.feeds.length} />}
         <ImportStatement accounts={[]} locale={country.locale} currency={country.currency} />
+        {choices.demo && <DemoBankButton />}
         {children ?? <Link href="/transactions" className="text-sm underline underline-offset-2">Catat transaksi</Link>}
         <Link href="/accounts/add" className="text-sm text-muted underline underline-offset-2 hover:text-ink">Cara lain menambah akun</Link>
       </div>

@@ -46,6 +46,7 @@ export function AccountEdit({ id, name, bankName, type, manual }: { id: string; 
   async function remove() {
     setBusy(true);
     const { data, error } = await createClient().from("accounts").delete().eq("id", id).select("id");
+    if (data?.length) void fetch("/api/receipts", { method: "DELETE" }).catch(() => null); // photos of its deleted transactions
     setBusy(false);
     if (error || !data?.length) return setErr("Couldn't delete it. Try again.");
     close();

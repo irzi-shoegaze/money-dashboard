@@ -35,6 +35,9 @@ export const lockdownArgs = (mcpFile: string, system: { text: string } | { file:
   ...("text" in system ? ["--append-system-prompt", system.text] : ["--append-system-prompt-file", system.file]),
 ];
 
+// Reading a photo needs no tools at all: no web search, no MCP server, and the prompt replaces the CLI's own.
+export const noToolArgs = (system: string) => ["--restricted", "--tools", "", "--strict-mcp-config", "--permission-mode", "dontAsk", "--system-prompt", system];
+
 // Temporary chats: --no-session-persistence keeps the CLI from writing a transcript, so each turn replays the
 // short history in the prompt instead of resuming a saved session. Kept for callers that still pass one.
 export const newSessionId = () => randomUUID();
@@ -65,7 +68,7 @@ export const transcript = (messages: ChatMessage[]) =>
 
 /** Runs one turn with the whole short history in the prompt. Nothing is saved: no session id comes back. */
 /** model: a Claude Code --model alias from models.ts (opus, sonnet, haiku, fable); omitted = the CLI's default. */
-export async function runClaudeCode(o: { messages: ChatMessage[]; sessionId?: string; resume?: boolean; mcpFile: string; system: string; emit: Emit; signal?: AbortSignal; model?: string }): Promise<null> {
+export async function runClaudeCode(o: { messages: ChatMessage[]; sessionId?: string; resume?: boolean; mcpFile?: string; noTools?: boolean; system: string; emit: Emit; signal?: AbortSignal; model?: string }): Promise<null> {
   const bin = findBin("claude");
   if (!bin) {
     o.emit("Claude Code isn't installed on this computer. Open Setup (gear icon) to add it.");
@@ -76,7 +79,7 @@ export async function runClaudeCode(o: { messages: ChatMessage[]; sessionId?: st
   const input = images.length
     ? JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text: transcript(o.messages) }, ...images.map((i) => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.data } }))] } }) + "\n"
     : null;
-  const args = [...(input ? ["-p", "--input-format", "stream-json"] : ["-p", transcript(o.messages)]), "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--no-session-persistence", ...(o.model ? ["--model", o.model] : []), ...lockdownArgs(o.mcpFile, { text: o.system })];
+  const args = [...(input ? ["-p", "--input-format", "stream-json"] : ["-p", transcript(o.messages)]), "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--no-session-persistence", ...(o.model ? ["--model", o.model] : []), ...(o.noTools || !o.mcpFile ? noToolArgs(o.system) : lockdownArgs(o.mcpFile, { text: o.system }))];
   mkdirSync(AGENT_DIR, { recursive: true });
 
   return new Promise((resolve) => {

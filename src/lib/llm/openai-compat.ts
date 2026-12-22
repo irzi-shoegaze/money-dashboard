@@ -7,8 +7,8 @@ type Msg = OpenAI.Chat.Completions.ChatCompletionMessageParam;
 
 // One adapter for every OpenAI-compatible API: OpenRouter, Ollama, LM Studio.
 export async function runOpenAICompat({
-  client, model, label, system, messages, tools, emit, signal,
-}: { client: OpenAI; model: string; label: string; system: string; messages: ChatMessage[]; tools: Tool[]; emit: Emit; signal?: AbortSignal }) {
+  client, model, label, system, messages, tools, emit, signal, extra,
+}: { client: OpenAI; model: string; label: string; system: string; messages: ChatMessage[]; tools: Tool[]; emit: Emit; signal?: AbortSignal; extra?: Record<string, unknown> }) {
   const byName = new Map(tools.map((t) => [t.name, t]));
   const defs: OpenAI.Chat.Completions.ChatCompletionTool[] = tools.map((t) => ({
     type: "function",
@@ -22,7 +22,7 @@ export async function runOpenAICompat({
 
   try {
     for (let i = 0; i < 8; i++) {
-      const stream = await client.chat.completions.create({ model, messages: history, ...(defs.length ? { tools: defs } : {}), stream: true }, { signal });
+      const stream = await client.chat.completions.create({ model, messages: history, ...(defs.length ? { tools: defs } : {}), stream: true as const, ...extra }, { signal });
       let text = "";
       const calls: { id: string; name: string; args: string }[] = [];
       for await (const chunk of stream) {

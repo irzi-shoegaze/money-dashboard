@@ -4,10 +4,11 @@ import { Filters } from "@/components/Filters";
 import { ImportStatement } from "@/components/ImportStatement";
 import { CategoryCheck, type Checks } from "@/components/CategoryCheck";
 import { AddTransaction } from "@/components/ManualTxn";
+import { ReceiptCapture } from "@/components/ReceiptCapture";
 import { TxnRow } from "@/components/TxnRow";
 import { pairTransfers } from "@/lib/transfers";
 import { countryOf } from "@/lib/countries";
-import { accountName, allTags, categories, getUser, today, TXN_SELECT, withAccountNames, type Txn } from "@/lib/data";
+import { accountName, allTags, categories, getUser, today, TXN_DETAIL, withAccountNames, type Txn } from "@/lib/data";
 import { money, ymd } from "@/lib/format";
 import { fetchChecks } from "@/lib/unsure";
 
@@ -35,7 +36,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
   const { supabase, user } = await getUser();
   const country = countryOf(user?.user_metadata?.profile?.country);
 
-  let query = supabase.from("transactions").select(TXN_SELECT, { count: "exact" }).order("date", { ascending: false }).order("id").limit(limit);
+  let query = supabase.from("transactions").select(TXN_DETAIL, { count: "exact" }).order("date", { ascending: false }).order("id").limit(limit);
   if (q) query = query.or(`name.ilike.%${q}%,merchant_name.ilike.%${q}%,custom_name.ilike.%${q}%`);
   if (category) query = query.eq("category_id", category);
   if (account) query = query.eq("account_id", account);
@@ -66,6 +67,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
   if (!count && !q && !category && !account && !range && !from && !to && !tag)
     return (
       <EmptyBank title="Belum ada transaksi" body="Catat sendiri atau impor mutasi rekening. Semuanya muncul di sini, lengkap dengan kategorinya.">
+        <ReceiptCapture accounts={own} cats={cats} primary />
         <AddTransaction accounts={own} cats={cats} allTags={tags} />
         <ImportStatement link accounts={ownManual} locale={country.locale} currency={country.currency} />
       </EmptyBank>
@@ -81,9 +83,11 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
         tags={tags}
       />
 
+      <div className="px-1"><ReceiptCapture accounts={own} cats={cats} primary /></div>
+
       <div className="flex flex-wrap justify-between gap-2 px-1 text-sm text-muted">
         <span>{count ?? 0} transaksi{count && count > txns.length ? `, tampil ${txns.length}` : ""}</span>
-        <span className="flex items-center gap-4">
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {!!txns.length && <span className="tabular" title="Akunmu sendiri, tanpa transfer dan transaksi yang disembunyikan">{shared ? "Milikmu: " : ""}{money(out)} keluar · <span className="text-good">{money(inn)} masuk</span></span>}
           <AddTransaction accounts={own} cats={cats} allTags={tags} />
           <ImportStatement link accounts={ownManual} locale={country.locale} currency={country.currency} />

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { revokeItem } from "@/lib/plaid";
+import { sweepPhotos } from "@/lib/receipt-store";
 import { sameOrigin } from "@/lib/setup";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient } from "@/utils/supabase/server";
@@ -32,5 +33,6 @@ export async function POST(request: Request) {
     }
   }
   if (stuck.length) return NextResponse.json({ error: `Plaid couldn't disconnect ${stuck.join(", ")}. Try again in a moment.` }, { status: 502 });
+  if (!(await sweepPhotos(user.id))) return NextResponse.json({ error: "Couldn't delete the receipt photos. Try again." }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
