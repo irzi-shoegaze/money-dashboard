@@ -18,9 +18,9 @@ function toLines(items: PdfItem[]): Line[] {
   return lines;
 }
 
-// A figure: digits and separators, with at most a sign, a currency mark and a CR or DR. "store 123" isn't one.
+// A figure: digits and separators, with at most a sign, a currency mark and a CR, DR, DB, D or K. "store 123" isn't one.
 const isMoney = (s: string, locale: string) => {
-  const t = s.replace(/\s?(cr|dr)$/i, "");
+  const t = s.replace(/\s?(cr|dr|db|d|k)$/i, "");
   return /^[-+(]?\s?(?:[^\d\sA-Za-z]{1,2}|[A-Z]{3}\s?)?\s?\d[\d.,\s]*\)?-?$/.test(t) && parseAmount(t, locale) !== null;
 };
 
@@ -37,7 +37,7 @@ function dateAtStart(line: Line, year: string | null): { text: string; used: num
   return null;
 }
 
-const STOP = /^(page \d|total|closing balance|opening balance|balance (brought|carried)|statement|continued)/i;
+const STOP = /^(page \d|total|closing balance|opening balance|balance (brought|carried)|statement|continued|halaman|saldo (awal|akhir)|rekening)/i;
 
 /** The statement's transactions as a table, or null when no dated money lines are found (a scan, or not a statement). */
 export function pdfToTable(items: PdfItem[], locale: string): { table: Table; mapping: Mapping } | null {

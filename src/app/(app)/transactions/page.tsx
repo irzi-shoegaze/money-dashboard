@@ -70,7 +70,6 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
       <EmptyBank title="Belum ada transaksi" body="Catat sendiri atau impor mutasi rekening. Semuanya muncul di sini, lengkap dengan kategorinya.">
         <ReceiptCapture accounts={own} cats={cats} primary />
         <AddTransaction accounts={own} cats={cats} allTags={tags} />
-        <ImportStatement link accounts={ownManual} locale={country.locale} currency={country.currency} />
       </EmptyBank>
     );
 

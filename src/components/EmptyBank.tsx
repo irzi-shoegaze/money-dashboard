@@ -11,7 +11,7 @@ import { addChoices } from "@/lib/providers";
 // Users with only investment accounts get copy that fits what they have.
 export async function EmptyBank({ title = "Mulai catat uangmu", body = "Impor mutasi rekening, foto struk, atau ketik transaksi sendiri. Dashboard terisi dari situ.", children }: { title?: string; body?: string; children?: React.ReactNode }) {
   const { supabase, user } = await getUser();
-  const { data } = await supabase.from("accounts").select("user_id, type");
+  const { data } = await supabase.from("accounts").select("id, name, custom_name, manual, user_id, type");
   const own = (data ?? []).filter((a) => a.user_id === user?.id);
   const country = countryOf(user?.user_metadata?.profile?.country);
   const choices = addChoices(country.code); // the same choices as /accounts/add
@@ -28,7 +28,7 @@ export async function EmptyBank({ title = "Mulai catat uangmu", body = "Impor mu
         {choices.bank === "plaid" && <LinkBankButton label={investOnly ? "Link a bank or card" : "Link a bank"} primary />}
         {choices.sandbox && <LinkBankButton sandbox label="Use a test bank (sandbox)" />}
         {choices.sandbox && <TestModeNote />}
-        <ImportStatement accounts={[]} locale={country.locale} currency={country.currency} />
+        <ImportStatement accounts={own.filter((a) => a.manual).map((a) => ({ id: a.id, label: a.custom_name || a.name }))} locale={country.locale} currency={country.currency} />
         {choices.demo && <DemoBankButton />}
         {children ?? <Link href="/transactions" className="text-sm underline underline-offset-2">Catat transaksi</Link>}
         <Link href="/accounts/add" className="text-sm text-muted underline underline-offset-2 hover:text-ink">Cara lain menambah akun</Link>

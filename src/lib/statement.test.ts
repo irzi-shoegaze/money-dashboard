@@ -1,7 +1,7 @@
 // node src/lib/statement.test.ts
 // Samples are shaped like each bank's export (columns, date style, preamble); names and amounts are made up.
 import assert from "node:assert/strict";
-import { applyMapping, categoryKey, dateOrder, parseAmount, parseDate, parseStatement, type Row } from "./statement.ts";
+import { applyMapping, categoryKey, compareSaved, dateOrder, parseAmount, parseDate, parseStatement, type Row } from "./statement.ts";
 
 const csv = (text: string, locale: string) => {
   const p = parseStatement(text, "statement.csv", locale);
@@ -133,6 +133,48 @@ PACME PAYROLL
 if (qif.kind === "qif") assert.deepEqual(brief(qif.rows), [["2026-10-02", 42.1, "SAFEWAY"], ["2026-10-15", -2000, "ACME PAYROLL"]]);
 else assert.fail("qif");
 
+// Indonesia. Common column names and number styles, not one bank's official format.
+assert.equal(parseDate("5 Agustus 2026", "dmy"), "2026-08-05");
+assert.equal(parseDate("22 Des 2026 12.07.33 WIB", "dmy"), "2026-12-22");
+assert.equal(parseDate("01-Okt-26", "dmy"), "2026-10-01");
+assert.equal(parseDate("17 Mei 2026", "dmy"), "2026-05-17");
+for (const [raw, want] of [["150.000", 150000], ["150,000", 150000], ["150.000,00", 150000], ["150,000.00", 150000], ["Rp 25.500", 25500], ["Rp. 500", 500], ["-1.350.000,00", -1350000], ["50,000.00 DB", -50000], ["7.575.000 CR", 7575000], ["12,5", 12.5]] as const)
+  assert.equal(parseAmount(raw, "id-ID"), want, raw);
+
+// Separate debit and credit columns, a preamble, a balance row with no amount.
+const mutasi = csv(`Mutasi Rekening
+Nama;CONTOH
+Tanggal;Keterangan;Debit;Kredit;Saldo
+01/12/2026;SALDO AWAL;;;2.000.000,00
+01/12/2026;TRF KOSAN PAK HADI;1.350.000,00;;650.000,00
+25/12/2026;GAJI PT MAJU BERSAMA;;7.575.000,00;8.225.000,00`, "id-ID");
+assert.deepEqual(brief(mutasi.rows), [["2026-12-01", 1350000, "TRF KOSAN PAK HADI"], ["2026-12-25", -7575000, "GAJI PT MAJU BERSAMA"]]);
+assert.equal(mutasi.skipped, 1);
+// One amount and a D/K column.
+const dk = csv(`Tgl Transaksi,Uraian,Nominal,D/K,Saldo
+"02 Des 2026","QRIS WARUNG BU TINI","18,000",D,"632,000"
+"03 Des 2026","TRF DARI ANI","21,250",K,"653,250"`, "id-ID");
+assert.deepEqual(brief(dk.rows), [["2026-12-02", 18000, "QRIS WARUNG BU TINI"], ["2026-12-03", -21250, "TRF DARI ANI"]]);
+// One amount that ends in DB or CR.
+const db = csv(`Tanggal,Keterangan,Mutasi,Saldo
+02/12/2026,QRIS INDOMARET,"55,000.00 DB","600,000.00"
+03/12/2026,SETORAN TUNAI,"100,000.00 CR","700,000.00"`, "id-ID");
+assert.deepEqual(brief(db.rows), [["2026-12-02", 55000, "QRIS INDOMARET"], ["2026-12-03", -100000, "SETORAN TUNAI"]]);
+assert.equal(categoryKey("Makanan & Minuman"), "FOOD_AND_DRINK");
+assert.equal(categoryKey("Gaji"), "INCOME");
+
+// Overlapping files: what is already there is known by its key; the same purchase recorded from a receipt is pointed out.
+{
+  const row = (key: string, date: string, amount: number) => ({ key, date, amount, name: key });
+  const rows = [row("a", "2026-12-01", 100), row("b", "2026-12-02", 15000), row("c", "2026-12-02", 15000), row("d", "2026-12-03", 70)];
+  const r = compareSaved(rows, [
+    { date: "2026-12-01", amount: 100, name: "a", import_key: "a", here: true },
+    { date: "2026-12-02", amount: 15000, name: "Warung (struk)", import_key: null, here: false },
+    { date: "2026-12-03", amount: 70, name: "other account's import", import_key: "d", here: false },
+  ]);
+  assert.deepEqual([...r.have], ["a"]);
+  assert.deepEqual([...r.alike], [["b", "Warung (struk)"], ["d", "other account's import"]], "one receipt answers for one of the two");
+}
 console.log("statement ok");
 
 // A Category column (Chase-style) comes through on each row and maps to broke's keys.
