@@ -16,11 +16,11 @@ export function RecurringToggle({ id, active }: { id: string; active: boolean })
         const next = !on;
         setOn(next);
         const { data, error } = await createClient().from("recurring").update({ active: next }).eq("id", id).select("id");
-        if (error || !data?.length) return setOn(!next), toast("Couldn't save that. Try again.");
+        if (error || !data?.length) return setOn(!next), toast("Gagal menyimpan. Coba lagi.");
         router.refresh();
       }}
     >
-      {on ? "Hide" : "Show"}
+      {on ? "Sembunyikan" : "Tampilkan"}
     </button>
   );
 }

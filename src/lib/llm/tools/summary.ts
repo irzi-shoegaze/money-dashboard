@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { allRows, displayName, isIncome, isSpend, TXN_SELECT, typicalMonthly, type Txn } from "@/lib/data";
+import { allRows, displayName, isIncome, isSpend, myPart, TXN_SELECT, typicalMonthly, type Txn } from "@/lib/data";
 import { namesFor } from "@/lib/llm/gate";
 import { fullTools, profileText, type Tool } from "@/lib/llm/shared";
 import { loadStreams } from "@/lib/llm/tools/subscriptions";
@@ -10,7 +10,7 @@ import { accountsSummary, holdingsSummary, profileForModel, recurringSummary, ro
 
 const tool = <S extends z.ZodObject>(t: { name: string; description: string; schema: S; run: (input: z.infer<S>) => Promise<string> }) => t as unknown as Tool;
 const SEES = "You see a summary: rounded amounts, months not days, placeholder names (⟨M1⟩), and bank_event for interest, fees, transfers, payments and tax.";
-const toRow = (t: Txn): Row => ({ date: t.date, amount: t.amount, merchant: displayName(t), category: t.category?.label ?? null, spend: isSpend(t), income: isIncome(t) });
+const toRow = (t: Txn): Row => ({ date: t.date, amount: myPart(t), merchant: displayName(t), category: t.category?.label ?? null, spend: isSpend(t), income: isIncome(t) });
 const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
 const monthEnd = (d: string) => new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).toISOString().slice(0, 10);
 
@@ -68,7 +68,7 @@ export function summaryTools(supabase: SupabaseClient, profile: Record<string, u
       schema: z.object({}),
       run: async () => {
         const [{ data }, { txns }] = await Promise.all([
-          supabase.from("recurring").select("merchant_name, frequency, average_amount, next_date, is_income, active").eq("user_id", userId).neq("status", "TOMBSTONED"),
+          supabase.from("recurring").select("merchant_name, frequency, average_amount:home_average, next_date, is_income, active").eq("user_id", userId).neq("status", "TOMBSTONED"),
           loadStreams(supabase, userId),
         ]);
         const streams = (data ?? []).map((s) => ({ ...s, average_amount: Number(s.average_amount), category: categoryOf(s, txns) }));

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { profileFields } from "@/lib/advice";
 import { countryOf } from "@/lib/countries";
 import { bandLabel, creditOf, monthText } from "@/lib/credit";
-import { allRows, displayName, isIncome, isSpend, TXN_SELECT, type Txn } from "@/lib/data";
+import { allRows, displayName, isIncome, isSpend, myPart, TXN_SELECT, type Txn } from "@/lib/data";
 import { cashTools } from "@/lib/llm/tools/cash";
 import { cardTools } from "@/lib/llm/tools/cards";
 import { investmentTools } from "@/lib/llm/tools/investments";
@@ -129,12 +129,12 @@ export function fullTools(supabase: SupabaseClient, profile: Record<string, unkn
         const byCat: Record<string, number> = {};
         const byMerchant: Record<string, number> = {};
         for (const t of spend) {
-          byCat[t.category!.label] = (byCat[t.category!.label] ?? 0) + t.amount;
-          byMerchant[displayName(t)] = (byMerchant[displayName(t)] ?? 0) + t.amount;
+          byCat[t.category!.label] = (byCat[t.category!.label] ?? 0) + myPart(t);
+          byMerchant[displayName(t)] = (byMerchant[displayName(t)] ?? 0) + myPart(t);
         }
         const round = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, Math.round(v * 100) / 100]);
         return JSON.stringify({
-          total_spent: Math.round(spend.reduce((s, t) => s + t.amount, 0) * 100) / 100,
+          total_spent: Math.round(spend.reduce((s, t) => s + myPart(t), 0) * 100) / 100,
           total_income: Math.round(-txns.filter(isIncome).reduce((s, t) => s + t.amount, 0) * 100) / 100,
           by_category: round(byCat),
           top_merchants: round(byMerchant).slice(0, 15),
@@ -171,7 +171,7 @@ export function fullTools(supabase: SupabaseClient, profile: Record<string, unkn
       run: async () => {
         const { data } = await supabase
           .from("recurring")
-          .select("merchant_name, frequency, average_amount, last_date, next_date, is_income, active, status")
+          .select("merchant_name, frequency, average_amount:home_average, last_date, next_date, is_income, active, status")
           .eq("user_id", userId)
           .neq("status", "TOMBSTONED");
         return JSON.stringify(data ?? []);

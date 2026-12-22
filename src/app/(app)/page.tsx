@@ -63,7 +63,7 @@ export default async function Dashboard() {
     supabase.from("transactions").select(TXN_SELECT).eq("user_id", uid).order("date", { ascending: false }).order("id").limit(5),
     supabase.from("accounts").select("id, name, custom_name, mask, type, subtype, current_balance:home_balance, included").eq("user_id", uid),
     supabase.rpc("fx_missing"),
-    supabase.from("recurring").select("id, merchant_name, logo_url, average_amount:home_average, next_date").eq("user_id", uid).eq("active", true).eq("is_income", false).neq("status", "TOMBSTONED").gte("next_date", day).lte("next_date", soon).order("next_date").limit(4),
+    supabase.from("recurring").select("id, merchant_name, custom_name, logo_url, average_amount:home_average, next_date").eq("user_id", uid).eq("active", true).eq("is_income", false).neq("status", "TOMBSTONED").gte("next_date", day).lte("next_date", soon).order("next_date").limit(4),
     moneyByMonth(supabase, ymd(monthStart(now))),
     categories(),
   ]);
@@ -143,8 +143,8 @@ export default async function Dashboard() {
             <ul className="space-y-2.5">
               {bills.map((b) => (
                 <li key={b.id as string} className="flex items-center gap-3 text-sm">
-                  <Merchant name={b.merchant_name as string} logo={b.logo_url as string | null} />
-                  <span className="flex-1 min-w-0 truncate">{(b.merchant_name as string).replace(/\s*\(\s*\)\s*$/, "")}</span>
+                  <Merchant name={(b.custom_name || b.merchant_name) as string} logo={b.logo_url as string | null} />
+                  <span className="flex-1 min-w-0 truncate">{((b.custom_name || b.merchant_name) as string).replace(/\s*\(\s*\)\s*$/, "")}</span>
                   <span className="text-muted shrink-0">{dateLabel(b.next_date as string, { month: "short", day: "numeric" })}</span>
                   <span className="tabular shrink-0 min-w-16 text-right">{money0(Number(b.average_amount))}</span>
                 </li>

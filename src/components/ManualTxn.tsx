@@ -45,6 +45,7 @@ export function AddTransaction({ accounts, cats, allTags }: { accounts: Acct[]; 
       account_id: account, date: f.date, amount: f.out ? amount : -amount, name: f.name.trim(), merchant_name: f.name.trim(),
       category_id: f.category || null, note: f.note.trim() || null, tags: f.tags, manual: true,
     });
+    if (!error) await fetch("/api/recurring/find", { method: "POST" }).catch(() => null); // may be the next charge of something that repeats
     setBusy(false);
     if (error) return setErr("Gagal menyimpan transaksi.");
     setOpen(false);

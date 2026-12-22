@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { changeLines, checkinFacts, sameDollars, type CheckinFacts } from "@/lib/checkins";
-import { allRows, today as todayDate, displayName, isSpend, TXN_SELECT, typicalMonthly, type Txn } from "@/lib/data";
+import { allRows, today as todayDate, displayName, isSpend, myPart, TXN_SELECT, typicalMonthly, type Txn } from "@/lib/data";
 import { runViaHelper } from "@/lib/llm/helper";
 import { runCodex, runGemini, runOpencode } from "@/lib/llm/cli-snapshot";
 import { AGENT_DIR, runClaudeCode } from "@/lib/llm/claude-code";
@@ -76,7 +76,7 @@ async function generate(supabase: Sb, user: User, replace: string | null) {
   // "Since last week": the latest review at least 5 days old, so a refresh still compares with last week.
   const [txns, { data: streams }, { data: accounts }, typical, { data: budgets }, { data: prev }, plan] = await Promise.all([
     allRows<Txn>((a, b) => supabase.from("transactions").select(TXN_SELECT).eq("user_id", userId).gte("date", ymd(new Date(Date.now() - 180 * 864e5))).order("id").range(a, b)),
-    supabase.from("recurring").select("merchant_name, frequency, average_amount, last_amount, next_date, is_income").eq("user_id", userId).eq("active", true),
+    supabase.from("recurring").select("merchant_name, frequency, average_amount:home_average, last_amount, next_date, is_income").eq("user_id", userId).eq("active", true),
     supabase.from("accounts").select(ACCT_COLS).eq("user_id", userId),
     typicalMonthly(supabase, userId, today),
     supabase.from("budgets").select("amount, category:categories(label)").eq("user_id", userId),
@@ -95,7 +95,7 @@ async function generate(supabase: Sb, user: User, replace: string | null) {
   const checking = accts.filter((a) => a.included && a.type === "depository" && a.subtype !== "savings");
   const words = cashWords(accts);
   const facts = checkinFacts({
-    txns: txns.filter(isSpend).map((t) => ({ date: t.date, amount: t.amount, merchant: displayName(t), category: t.category?.label ?? null })),
+    txns: txns.filter(isSpend).map((t) => ({ date: t.date, amount: myPart(t), merchant: displayName(t), category: t.category?.label ?? null })),
     streams: (streams ?? []).map((s) => ({ ...s, average_amount: Number(s.average_amount), last_amount: s.last_amount == null ? null : Number(s.last_amount) })),
     cash: checking.length ? checking.reduce((s, a) => s + Number(a.current_balance ?? 0), 0) : null,
     // Available when the bank gives it, per account, else that account's balance (cashBalance in insights.ts).

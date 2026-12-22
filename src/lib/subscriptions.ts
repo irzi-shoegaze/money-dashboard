@@ -30,7 +30,7 @@ const SERVICES: { name: string; match: RegExp; group?: string; cancel: string | 
   { name: "Audible", match: /audible/, cancel: "https://www.audible.com/account/overview" },
 ];
 
-const PER_MONTH: Record<string, number> = { WEEKLY: 52 / 12, BIWEEKLY: 26 / 12, SEMI_MONTHLY: 2, MONTHLY: 1, ANNUALLY: 1 / 12 };
+const PER_MONTH: Record<string, number> = { WEEKLY: 52 / 12, BIWEEKLY: 26 / 12, SEMI_MONTHLY: 2, MONTHLY: 1, QUARTERLY: 1 / 3, ANNUALLY: 1 / 12 };
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const service = (merchant: string) => SERVICES.find((s) => s.match.test(norm(merchant)));
 export const cancelUrl = (merchant: string) => service(merchant)?.cancel ?? null;
@@ -69,6 +69,8 @@ export function subscriptionAlerts(streams: Stream[], txns: Charge[]): Alert[] {
   for (const [key, list] of groups) {
     if (list.length < 2) continue;
     const same = new Set(list.map((s) => norm(s.merchant_name))).size === 1;
+    // APPLE.COM/BILL twice is two different things bought through one store, not one thing paid twice.
+    if (key.startsWith("same:") && /\b(apple|itunes|google|paypal)\b/.test(key)) continue;
     alerts.push({
       kind: "duplicate",
       group: same ? list[0].merchant_name : key,
@@ -98,14 +100,14 @@ export function negotiable(merchant: string, plaidCategory?: string | null): Neg
 }
 export const categoryOf = (s: Stream, txns: Charge[]) => chargesFor(s, txns).at(-1)?.plaid_category ?? null;
 
-const FREQ: Record<string, string> = { WEEKLY: "a week", BIWEEKLY: "every 2 weeks", SEMI_MONTHLY: "twice a month", MONTHLY: "a month", ANNUALLY: "a year" };
+const FREQ: Record<string, string> = { WEEKLY: "a week", BIWEEKLY: "every 2 weeks", SEMI_MONTHLY: "twice a month", MONTHLY: "a month", QUARTERLY: "every 3 months", ANNUALLY: "a year" };
 const usd = (n: number) => `$${n.toFixed(2)}`;
-const per = (s: Stream) => `${usd(s.average_amount)} ${FREQ[s.frequency ?? ""] ?? "per charge"}`;
+const per = (s: Stream, money = usd) => `${money(s.average_amount)} ${FREQ[s.frequency ?? ""] ?? "per charge"}`;
 
-export function cancelPrompt(s: Stream) {
+export function cancelPrompt(s: Stream, money = usd) {
   const url = cancelUrl(s.merchant_name);
   return [
-    `Write my cancellation message for ${s.merchant_name}. I pay ${per(s)}.`,
+    `Write my cancellation message for ${s.merchant_name}. I pay ${per(s, money)}.`,
     "Give me two versions: a short email, and a script to paste into their support chat.",
     "Use placeholders for my details: [Your name], [Account email], [Phone], [Last 4 digits of card].",
     "Ask them to cancel now, stop all future charges, not renew, and confirm the cancellation in writing.",
@@ -119,9 +121,9 @@ const ASK: Record<Negotiable, string> = {
   phone: "a loyalty discount, a cheaper plan that fits my usage, removing unused lines or insurance add-ons, and autopay or paperless credits",
   insurance: "a re-quote with every discount I qualify for (bundling, safe driver, paperless, autopay, paid in full) and what a higher deductible would save",
 };
-export function negotiatePrompt(s: Stream, kind: Negotiable, state?: string) {
+export function negotiatePrompt(s: Stream, kind: Negotiable, state?: string, money = usd) {
   return [
-    `Help me lower my ${s.merchant_name} ${kind} bill. I pay ${per(s)}.`,
+    `Help me lower my ${s.merchant_name} ${kind} bill. I pay ${per(s, money)}.`,
     state ? `I live in ${state}.` : "My state is not set in my money profile.",
     `Write the exact script I read to their ${kind === "insurance" ? "agent or customer service line" : "retention (cancellation) line"}: the opening line, then ask for ${ASK[kind]}.`,
     "Add what to say if they say no, and a clear walk-away point: the price at which I accept, and when I actually cancel and switch.",

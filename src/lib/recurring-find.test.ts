@@ -1,6 +1,6 @@
 // Run: node src/lib/recurring-find.test.ts
 import assert from "node:assert/strict";
-import { cleanName, findRecurring, nextAfter } from "./recurring-find.ts";
+import { belongs, cleanName, findRecurring, matchStreams, nextAfter } from "./recurring-find.ts";
 
 const today = "2026-11-11";
 const monthly = (name: string, amounts: number[], day = "05", category: string | null = "RENT_AND_UTILITIES") =>
@@ -44,4 +44,29 @@ assert.equal(nextAfter("2026-10-01", "MONTHLY", "2026-11-11"), "2026-12-01");
 assert.equal(nextAfter("2026-01-31", "MONTHLY", "2026-02-10"), "2026-02-28", "short month");
 assert.equal(nextAfter("2026-11-04", "BIWEEKLY", "2026-11-11"), "2026-11-18");
 assert.equal(nextAfter("2025-03-02", "ANNUALLY", "2026-11-11"), "2027-03-02");
+
+// Apple Music and iCloud+ both come in as APPLE.COM/BILL, on the same or another day: two subscriptions.
+for (const other of ["05", "18"]) {
+  f = findRecurring([...monthly("APPLE.COM/BILL", [85000, 85000, 85000, 85000, 85000], "05", "SUBSCRIPTIONS"), ...monthly("APPLE.COM/BILL", [15000, 15000, 15000, 15000, 15000], other, "SUBSCRIPTIONS")], today);
+  assert.deepEqual(f.map((x) => [x.key, x.average, x.frequency]).sort(), [["out:apple com bill#15000", 15000, "MONTHLY"], ["out:apple com bill#85000", 85000, "MONTHLY"]]);
+}
+// Three equal QRIS lunches a month apart, among many others, are not a subscription.
+f = findRecurring([...monthly("Warung Bu Tini", [15000, 15000, 15000, 15000], "05", "FOOD_AND_DRINK"), ...["2026-10-07", "2026-10-09", "2026-10-15", "2026-10-22"].map((date, i) => ({ name: "Warung Bu Tini", date, amount: 18000 + i * 2000, category: "FOOD_AND_DRINK" }))], today);
+assert.equal(f.length, 0);
+// Money set aside isn't a bill.
+assert.equal(findRecurring(monthly("Setor tabungan", [500000, 500000, 500000, 500000], "26", "SAVINGS"), today).length, 0);
+// A price that went up counts at today's price.
+assert.equal(findRecurring(monthly("Netflix", [54000, 54000, 54000, 65000], "05", "SUBSCRIPTIONS"), today)[0].average, 65000);
+
+// Your edits stay with the stream: same key, a new price, or one name that became two subscriptions.
+const have = [{ key: "out:apple com bill", amount: 85000 }, { key: "out:claude", amount: 349000 }];
+let m = matchStreams([{ key: "out:apple com bill#15000", last_amount: 15000 }, { key: "out:apple com bill#89000", last_amount: 89000 }, { key: "out:claude", last_amount: 500000 }], have);
+assert.deepEqual([...m], [["out:claude", "out:claude"], ["out:apple com bill#89000", "out:apple com bill"]]);
+m = matchStreams([{ key: "out:apple com bill#85000", last_amount: 85000 }, { key: "out:apple com bill#89000", last_amount: 89000 }], [have[0]]);
+assert.deepEqual([...m], [["out:apple com bill#85000", "out:apple com bill"]], "one stream is never two");
+
+const claude = { key: "out:claude pro#349000", amount: 349000 };
+assert.ok(belongs({ name: "Claude Pro", date: today, amount: 360000, category: "SUBSCRIPTIONS" }, claude));
+assert.ok(!belongs({ name: "Claude Pro", date: today, amount: -349000, category: null }, claude));
+assert.ok(!belongs({ name: "Indomaret", date: today, amount: 55000, category: "GENERAL_MERCHANDISE" }, { key: "out:indomaret#50000", amount: 50000 }));
 console.log("recurring-find: ok");

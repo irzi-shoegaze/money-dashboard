@@ -3,7 +3,7 @@ import { AskButton } from "@/components/Assistant";
 import { BudgetEditor, type BudgetCat } from "@/components/BudgetEditor";
 import { EmptyBank } from "@/components/EmptyBank";
 import { budgetContext, median, monthList, suggest, type MonthSpend } from "@/lib/budget";
-import { categories, getUser, isSpend, moneyByMonth, sumOf, today, transactionsSince, typicalMonthly } from "@/lib/data";
+import { categories, getUser, isSpend, moneyByMonth, myPart, sumOf, today, transactionsSince, typicalMonthly } from "@/lib/data";
 import { fmtFor, moneyUnit, monthStart, ymd } from "@/lib/format";
 
 // Budgets: tracked against this month with a pace marker. Suggestions come from the full months of data (up to 3, the
@@ -57,7 +57,7 @@ export default async function Budgets({ searchParams }: { searchParams: Promise<
   const rangeTxns = from || to ? (await transactionsSince(from || "2000-01-01", nextDay(end))).filter(isSpend) : [];
   const range = from || to ? {
     from, to, start: from || rangeTxns.map((t) => t.date).sort()[0] || end, end,
-    spent: rangeTxns.reduce<Record<string, number>>((m, t) => (t.category_id ? { ...m, [t.category_id]: (m[t.category_id] ?? 0) + t.amount } : m), {}),
+    spent: rangeTxns.reduce<Record<string, number>>((m, t) => (t.category_id ? { ...m, [t.category_id]: (m[t.category_id] ?? 0) + myPart(t) } : m), {}),
   } : null;
   const budgets = Object.fromEntries((saved.data ?? []).map((b) => [b.category_id, Number(b.amount)]));
 

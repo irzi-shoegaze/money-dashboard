@@ -6,7 +6,7 @@ import { cardMatches } from "@/lib/cards-data";
 import { cashInsights, myCashInsights } from "@/lib/cash";
 import { countryOf } from "@/lib/countries";
 import { cache } from "react";
-import { allRows, displayName, getUser, isIncome, isSpend, moneyByMonth, today as userToday, TXN_SELECT, type Txn, loanPayments } from "@/lib/data";
+import { allRows, displayName, getUser, isIncome, isSpend, moneyByMonth, myPart, today as userToday, TXN_SELECT, type Txn, loanPayments } from "@/lib/data";
 import { dateLabel, fmtFor, money0, ymd } from "@/lib/format";
 import { addDays, toldMonthly } from "@/lib/insights";
 import { contributionRoom } from "@/lib/invest";
@@ -116,7 +116,7 @@ export async function planFacts(supabase: SupabaseClient, userId: string, profil
   const byMerchant = new Map<string, { spend90: number; count: number }>();
   for (const t of spend) {
     const x = byMerchant.get(displayName(t)) ?? { spend90: 0, count: 0 };
-    byMerchant.set(displayName(t), { spend90: x.spend90 + t.amount, count: x.count + 1 });
+    byMerchant.set(displayName(t), { spend90: x.spend90 + myPart(t), count: x.count + 1 });
   }
 
   // Same rules as the For you page.

@@ -7,7 +7,7 @@ import { creditOf } from "@/lib/credit";
 import { getUser } from "@/lib/data";
 import { fmtFor, fmtWith } from "@/lib/format";
 
-const PER_YEAR: Record<string, number> = { WEEKLY: 52, BIWEEKLY: 26, SEMI_MONTHLY: 24, MONTHLY: 12, ANNUALLY: 1 };
+const PER_YEAR: Record<string, number> = { WEEKLY: 52, BIWEEKLY: 26, SEMI_MONTHLY: 24, MONTHLY: 12, QUARTERLY: 4, ANNUALLY: 1 };
 // Payments that can't go on a card: loans, card payments, transfers. Rent usually costs a card fee, so it's left alone.
 const NOT_ON_A_CARD = new Set(["LOAN_PAYMENTS", "CREDIT_CARD_PAYMENT", "TRANSFER_IN", "TRANSFER_OUT"]);
 const RENT = /\b(rent|apartment|apartments|property|landlord|leasing)\b/i;

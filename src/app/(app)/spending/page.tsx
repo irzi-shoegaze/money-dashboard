@@ -5,7 +5,7 @@ import { EmptyBank } from "@/components/EmptyBank";
 import { MonthBars } from "@/components/MonthBars";
 import { PageDates } from "@/components/PageDates";
 import { Merchant } from "@/components/Merchant";
-import { categories, displayName, getUser, isIncome, isSpend, loanPayments, moneyByMonth, savedByMonth, sumOf, today, transactionsSince, type MonthRow, type Txn } from "@/lib/data";
+import { categories, displayName, getUser, isIncome, isSpend, loanPayments, moneyByMonth, myPart, savedByMonth, sumOf, today, transactionsSince, type MonthRow, type Txn } from "@/lib/data";
 import { dateLabel, money, money0, monthLabel, monthStart, ymd } from "@/lib/format";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -66,12 +66,12 @@ async function CustomRange({ from, to, today }: { from: string; to: string; toda
   const start = from || "2000-01-01", end = to || today;
   const [txns, cats, savedMonths] = await Promise.all([transactionsSince(start, nextDay(end)), categories(), savedByMonth(supabase, user!.id, start, end)]);
   const spend = txns.filter(isSpend);
-  const total = sumOf(spend, (t) => t.amount);
+  const total = sumOf(spend, myPart);
   const income = -sumOf(txns.filter(isIncome), (t) => t.amount);
   const loans = sumOf(txns.filter((t) => t.category?.key === "LOAN_PAYMENTS" && t.amount > 0 && !t.ignored), (t) => t.amount);
   const saved = [...savedMonths.values()].reduce((s, n) => s + n, 0);
   const by = new Map<string, number>();
-  for (const t of spend) if (t.category_id) by.set(t.category_id, (by.get(t.category_id) ?? 0) + t.amount);
+  for (const t of spend) if (t.category_id) by.set(t.category_id, (by.get(t.category_id) ?? 0) + myPart(t));
   const slices = [...by].flatMap(([id, v]) => {
     const c = cats.find((x) => x.id === id);
     return c ? [{ id, label: c.label, color: c.color, icon: c.icon, v, prev: 0 }] : [];
@@ -172,12 +172,12 @@ export default async function Spending({ searchParams }: { searchParams: Promise
   }
   const cats = [...byCat.values()].filter((c) => c.v > 0).sort((a, b) => b.v - a.v);
 
-  const largest = [...spend].sort((a, b) => b.amount - a.amount).slice(0, 3);
+  const largest = [...spend].sort((a, b) => myPart(b) - myPart(a)).slice(0, 3);
   const freq = new Map<string, { n: number; v: number; t: Txn }>();
   for (const t of spend) {
     const k = `${displayName(t)}|${t.currency ?? ""}`; // one row per merchant and currency: never add currencies together
     const f = freq.get(k) ?? { n: 0, v: 0, t };
-    freq.set(k, { n: f.n + 1, v: f.v + t.amount, t });
+    freq.set(k, { n: f.n + 1, v: f.v + myPart(t), t });
   }
   const frequent = [...freq].filter(([, f]) => f.n > 1).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
 
@@ -332,9 +332,9 @@ export default async function Spending({ searchParams }: { searchParams: Promise
                     <Merchant name={displayName(t)} logo={t.logo_url} color={t.category?.color} icon={t.category?.icon} />
                     <div className="flex-1 min-w-0">
                       <div className="truncate">{displayName(t)}</div>
-                      <div className="text-xs text-muted">{Math.round((t.amount / total) * 100)}% dari pengeluaran</div>
+                      <div className="text-xs text-muted">{Math.round((myPart(t) / total) * 100)}% dari pengeluaran</div>
                     </div>
-                    <span className="tabular font-medium">{money(t.amount, t.currency)}</span>
+                    <span className="tabular font-medium">{money(myPart(t), t.currency)}</span>
                   </div>
                 ))}
               </section>

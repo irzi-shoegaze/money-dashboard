@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { imageType, dropPhotos, savePhoto, sweepPhotos } from "@/lib/receipt-store";
+import { saveFoundRecurring } from "@/lib/recurring-save";
 import { sameOrigin } from "@/lib/setup";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient } from "@/utils/supabase/server";
@@ -71,6 +72,7 @@ export async function POST(request: Request) {
     await dropPhotos([path]); // no transaction, no photo left behind
     return no("Gagal mencatat transaksi. Coba lagi.", 500);
   }
+  await saveFoundRecurring(user.id).catch((e) => console.error("[broke] recurring:", e instanceof Error ? e.message : e));
   return NextResponse.json({ id: data.id });
 }
 

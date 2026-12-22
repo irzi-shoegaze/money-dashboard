@@ -23,6 +23,8 @@ export type Txn = {
   tags: string[];
   manual: boolean;
   currency: string | null; // null = the home currency
+  my_amount?: number | null; // your part of a shared subscription; null = all of it (0034)
+  recurring_id?: string | null;
   category_id: string | null;
   plaid_category?: string | null;
   category: Category | null;
@@ -32,7 +34,7 @@ export type Txn = {
 };
 
 export const TXN_SELECT =
-  "id, date, amount, name, merchant_name, custom_name, logo_url, pending, note, ignored, tags, manual, currency, category_id, plaid_category, category:categories(id, key, label, icon, color, kind), account:accounts(id, name, custom_name, mask, included, owner_label)";
+  "id, date, amount, name, merchant_name, custom_name, logo_url, pending, note, ignored, tags, manual, currency, my_amount, recurring_id, category_id, plaid_category, category:categories(id, key, label, icon, color, kind), account:accounts(id, name, custom_name, mask, included, owner_label)";
 
 // With the receipt. Never used by the AI tools: what a receipt says stays out of the chat.
 export const TXN_DETAIL = `${TXN_SELECT}, receipt_path, receipt_items`;
@@ -45,12 +47,15 @@ export { displayName } from "@/lib/format";
 
 // What counts as spending: a spend category, not ignored, from an included account. No category: money out is
 // spend ("Other"), money in is income. Transfers, card payments and loan payments (kind "transfer", migration 0022)
-// are neither. money_rows and txn_totals (migrations 0014, 0015) are the same rule in SQL; change both together.
+// are neither. money_rows and txn_totals (migration 0034) are the same rule in SQL; change both together.
 // A row dated after the user's today counts in the period of its own date, here and in SQL (Plaid dates in UTC).
 // ponytail: money in on a spend category (refunds, loan credits) is skipped, not netted; net refunds when a refund flag exists.
 const kindOf = (t: Txn) => t.category?.kind ?? (t.amount > 0 ? "spend" : "income");
 export const isSpend = (t: Txn) => !t.ignored && t.account?.included !== false && kindOf(t) === "spend" && t.amount > 0;
 export const isIncome = (t: Txn) => !t.ignored && t.account?.included !== false && kindOf(t) === "income";
+
+// What a transaction costs you: your part when a subscription is shared. Every spending total adds this, not amount.
+export const myPart = (t: Pick<Txn, "amount" | "my_amount">) => Number(t.my_amount ?? t.amount);
 
 // money() and friends on the server read the signed-in user's currency and locale from this per-request box.
 const fmtBox = cache((): { f: Fmt } => ({ f: DEFAULT_FMT }));

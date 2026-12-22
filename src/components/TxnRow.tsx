@@ -1,6 +1,7 @@
 "use client";
 
-import { Ban, NotebookPen, ReceiptText, Trash2, Wand2, X } from "lucide-react";
+import { Ban, NotebookPen, Repeat, ReceiptText, Trash2, Wand2, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Dropdown } from "@/components/Dropdown";
@@ -91,6 +92,15 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
     router.refresh();
   }
 
+  // "This is a subscription": broke follows this charge from now on, even before it has repeated.
+  async function markSubscription(frequency: string) {
+    const res = await fetch("/api/recurring/mark", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ txn: t.id, frequency }) }).catch(() => null);
+    if (!res?.ok) return toast("Gagal menandai. Coba lagi.");
+    setSheet(false);
+    toast(`${name} masuk daftar langganan`);
+    router.refresh();
+  }
+
   function toggleIgnore() {
     const next = !ignored;
     setIgnored(next);
@@ -116,6 +126,7 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
           <div className="min-w-0">
             <div className="truncate max-w-28 @md:max-w-48 @2xl:max-w-72">{name}</div>
             {to && <div className="text-xs text-muted">Ke {to}</div>}
+            {t.my_amount != null && <div className="text-xs text-muted">Bagianmu {money(t.my_amount, t.currency)}</div>}
             {(t.pending || t.manual) && <div className="text-xs text-muted">{t.pending ? "Tertunda" : mine ? "Dicatat sendiri" : `Dicatat ${t.account?.owner_label}`}</div>}
             {!!tags.length && <div className="flex flex-wrap gap-1 mt-1">{tags.map((g) => <TagChip key={g} tag={g} />)}</div>}
             {!mine && t.note && <div className="mt-1 text-xs text-muted">{t.note}</div>}
@@ -147,6 +158,7 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
       <td className="px-2 py-3 hidden @2xl:table-cell">
         {mine && <div className="flex gap-1 text-muted">
           {t.receipt_path && <button title="Lihat struk" aria-label={`Lihat struk ${name}`} onClick={() => setSheet(true)} className="p-2.5 rounded-lg text-ink hover:bg-[var(--hover)]"><ReceiptText size={17} /></button>}
+          {t.recurring_id && <Link href="/recurring" title="Pembayaran rutin" aria-label={`${name} pembayaran rutin`} className="p-2.5 rounded-lg hover:bg-[var(--hover)] hover:text-ink"><Repeat size={17} /></Link>}
           <TagButton tags={tags} all={allTags} label={`Tag ${name}`} onSave={saveTags} />
           <button title="Tambah catatan" aria-label={`Tambah catatan ke ${name}`} onClick={() => setNoteOpen(true)} className={`p-2.5 rounded-lg hover:bg-[var(--hover)] hover:text-ink ${t.note ? "text-ink" : ""}`}><NotebookPen size={17} /></button>
           <button
@@ -212,6 +224,16 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
                 className="select"
               />
             </label>
+            {t.amount > 0 && (t.recurring_id ? (
+              <p className="text-sm text-muted">Bagian dari pembayaran rutin. <Link href="/recurring" className="text-ink underline underline-offset-2">Lihat</Link></p>
+            ) : (
+              <div className="space-y-1.5">
+                <span className="block text-sm font-medium">Ini langganan yang ditagih</span>
+                <div className="flex flex-wrap gap-2">
+                  {([["MONTHLY", "Tiap bulan"], ["QUARTERLY", "Tiap 3 bulan"], ["ANNUALLY", "Tiap tahun"]] as const).map(([f, l]) => <button key={f} type="button" onClick={() => markSubscription(f)} className="btn text-sm">{l}</button>)}
+                </div>
+              </div>
+            ))}
             <button onClick={toggleIgnore} className="btn w-full !py-2.5">{ignored ? "Hitung lagi" : "Jangan dihitung"}</button>
             {t.manual && <button onClick={remove} className="btn w-full !py-2.5 text-bad">Hapus transaksi</button>}
           </>
