@@ -4,7 +4,7 @@
 const { spawn, execFile } = require("node:child_process");
 const { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } = require("node:fs");
 const { homedir } = require("node:os");
-const { join } = require("node:path");
+const { delimiter, join } = require("node:path");
 
 const site = (process.argv[2] || "").replace(/\/$/, "");
 const code = process.argv[3];
@@ -20,9 +20,11 @@ mkdirSync(WORK, { recursive: true });
 // Only what the AI apps need to find their login. Drops API keys, which would switch them to API billing.
 const env = { HOME: homedir(), PATH: process.env.PATH, LANG: process.env.LANG || "en_US.UTF-8" };
 for (const k of ["USER", "LOGNAME", "TMPDIR", "SHELL"]) if (process.env[k]) env[k] = process.env[k];
+const WIN = process.platform === "win32";
+if (WIN) for (const k of ["SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "TEMP", "TMP", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "ProgramData", "ProgramFiles", "USERNAME", "CLAUDE_CODE_GIT_BASH_PATH"]) if (process.env[k]) env[k] = process.env[k];
 const findBin = (name) => {
-  const dirs = [...(process.env.PATH || "").split(":"), join(homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", join(homedir(), ".npm-global/bin")];
-  return dirs.map((d) => join(d, name)).find((p) => existsSync(p)) || null;
+  const dirs = [...(process.env.PATH || "").split(delimiter), join(homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", join(homedir(), ".npm-global/bin")];
+  return dirs.filter(Boolean).map((d) => join(d, WIN ? `${name}.exe` : name)).find((p) => existsSync(p)) || null;
 };
 const OPENCODE_ENV = {
   ...env, XDG_CONFIG_HOME: join(HOME, "opencode-config"), OPENCODE_DISABLE_CLAUDE_CODE: "1", OPENCODE_DISABLE_EXTERNAL_SKILLS: "1", OPENCODE_DISABLE_PROJECT_CONFIG: "1",
