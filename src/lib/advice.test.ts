@@ -4,7 +4,8 @@ import { playbook, profileFields, profileQuestions, topicsOf, validSave } from "
 
 const keys = (c?: string) => profileFields(c).map((f) => f.key);
 assert.deepEqual(keys("US"), ["filing", "income", "age", "work", "match", "health", "hsaCover", "dependents", "risk"]);
-assert.deepEqual(keys(undefined), keys("US"), "no country = US");
+assert.deepEqual(keys(undefined), keys("ID"), "no country = Indonesia");
+assert.ok(!keys("ID").includes("filing") && !keys("ID").includes("hsaCover"), "Indonesia: no US tax questions");
 assert.deepEqual(keys("GB"), ["income", "age", "work", "match", "dependents", "risk"], "UK: no filing status, no HSA health plan");
 assert.deepEqual(keys("AU"), ["income", "age", "work", "dependents", "risk"], "AU: super is compulsory, no match question");
 assert.deepEqual(keys("DE"), ["income", "age", "work", "dependents", "risk"]);

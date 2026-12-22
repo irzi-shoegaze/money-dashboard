@@ -4,7 +4,7 @@ import { BudgetEditor, type BudgetCat } from "@/components/BudgetEditor";
 import { EmptyBank } from "@/components/EmptyBank";
 import { budgetContext, median, monthList, suggest, type MonthSpend } from "@/lib/budget";
 import { categories, getUser, isSpend, moneyByMonth, sumOf, today, transactionsSince, typicalMonthly } from "@/lib/data";
-import { monthStart, ymd } from "@/lib/format";
+import { fmtFor, moneyUnit, monthStart, ymd } from "@/lib/format";
 
 // Budgets: tracked against this month with a pace marker. Suggestions come from the full months of data (up to 3, the
 // ones the typical month uses), the middle value per category, never below this month's spending so far. Income is the typical month every page shows (typicalMonthly).
@@ -30,18 +30,19 @@ export default async function Budgets({ searchParams }: { searchParams: Promise<
   const monthsOfData = Math.max(1, new Set(past.map((r) => r.month.slice(0, 7))).size);
   const sum = (catId: string, month?: string) =>
     sumOf((month ? txns : past).filter((r) => r.category_id === catId && (!month || r.month.startsWith(month))), (r) => r.spend);
+  const fmt = fmtFor(user?.user_metadata?.profile), unit = moneyUnit(fmt.currency);
   const income = typical?.income ?? 0;
   const clean = typical?.list ?? [];
-  const basis = clean.length ? `Built from ${monthList(clean)}, your full months of data: what you usually spend in each category, rounded up.` : "Built from the spending broke has so far, rounded up. It gets sharper after your first full month.";
+  const basis = clean.length ? `Dihitung dari ${monthList(clean, fmt.locale, "dan")}: pengeluaran biasamu per kategori, dibulatkan ke atas.` : "Dihitung dari pengeluaran yang sudah tercatat, dibulatkan ke atas. Makin akurat setelah satu bulan penuh.";
 
   const rows: BudgetCat[] = cats
-    .filter((c) => c.kind === "spend")
+    .filter((c) => c.kind === "spend" && (!c.hidden || (saved.data ?? []).some((b) => b.category_id === c.id) || txns.some((r) => r.category_id === c.id && r.spend > 0)))
     .map((c) => {
       // The full months broke has (the ones the typical month uses), middle value per category. Without one full month yet,
       // the average of what there is.
       const avg = clean.length ? median(clean.map((m) => sum(c.id, m))) : sum(c.id) / monthsOfData;
       const spent = sum(c.id, thisMonth);
-      return { id: c.id, label: c.label, icon: c.icon, color: c.color, spent, last: sum(c.id, lastMonth), avg, suggested: suggest(avg, spent), main: c.key !== "BANK_FEES" && Math.max(avg, spent) >= 10 };
+      return { id: c.id, label: c.label, icon: c.icon, color: c.color, spent, last: sum(c.id, lastMonth), avg, suggested: suggest(avg, spent, unit), main: c.key !== "BANK_FEES" && Math.max(avg, spent) >= 10 * unit };
     });
   // Each month of this year, spend by category, for the year view.
   const year = String(now.getUTCFullYear());
@@ -61,19 +62,19 @@ export default async function Budgets({ searchParams }: { searchParams: Promise<
   const budgets = Object.fromEntries((saved.data ?? []).map((b) => [b.category_id, Number(b.amount)]));
 
   if (!txns.length && !Object.keys(budgets).length)
-    return <EmptyBank title="A budget built from your real spending" body="Link a bank and broke suggests a monthly amount for each category from your last 3 months." />;
+    return <EmptyBank title="Budget dari pengeluaran aslimu" body="Catat atau impor transaksi, lalu broke menyarankan jumlah per kategori dari 3 bulan terakhir." />;
 
   return (
     // The key takes in saved changes from elsewhere (the AI's Apply) on refresh.
     <BudgetEditor key={JSON.stringify(budgets) + (range ? `${from}|${to}` : "")} basis={basis} cats={rows} initial={budgets} year={yearMonths} range={range} today={ymd(now)} income={Math.round(income)} now={now.toISOString()} tableMissing={!!saved.error} aside={
       <AskButton
-        q={`Look at my budget, my income and my last 3 months of spending. Which categories should I lower, by how much, and what would that free up each month?${budgetContext(rows.filter((c) => c.id in budgets).map((c) => [c.label, budgets[c.id]]))}`}
+        q={`Lihat budget, pemasukan, dan pengeluaranku 3 bulan terakhir. Kategori mana yang sebaiknya diturunkan, berapa, dan berapa yang bisa dihemat tiap bulan?${budgetContext(rows.filter((c) => c.id in budgets).map((c) => [c.label, budgets[c.id]]))}`}
         className="card-link w-full p-5 text-left flex items-center gap-4"
       >
         <span className="size-10 rounded-2xl border border-line text-muted grid place-items-center shrink-0"><SlidersHorizontal size={18} strokeWidth={1.6} /></span>
         <span>
-          <span className="block font-medium">Ask AI to tune my budget</span>
-          <span className="block text-sm text-muted">It compares your budget with what you really spend and suggests where to cut.</span>
+          <span className="block font-medium">Minta AI menyesuaikan budget</span>
+          <span className="block text-sm text-muted">AI membandingkan budget dengan pengeluaran aslimu dan menyarankan mana yang bisa dikurangi.</span>
         </span>
       </AskButton>
     } />

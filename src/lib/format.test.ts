@@ -18,8 +18,8 @@ const at = new Date("2026-10-01T02:30:00Z");
 assert.equal(todayIn("America/New_York", at), "2026-09-30");
 assert.equal(todayIn("Pacific/Auckland", at), "2026-10-01");
 assert.equal(todayIn("UTC", at), "2026-10-01");
-assert.equal(todayIn("Not/AZone", at), "2026-09-30"); // bad cookie falls back to New York
-assert.equal(todayIn(undefined, at), "2026-09-30");
+assert.equal(todayIn("Not/AZone", at), "2026-10-01"); // bad cookie falls back to Jakarta
+assert.equal(todayIn(undefined, new Date("2026-09-30T17:30:00Z")), "2026-10-01"); // 00:30 in Jakarta
 assert.equal(ymd(monthStart(dayIn("America/New_York", at))), "2026-09-01");
 assert.equal(ymd(monthStart(dayIn("Pacific/Auckland", at), -1)), "2026-09-01");
 assert.equal(dayIn("America/Los_Angeles", at).getUTCDate(), 30);
@@ -29,11 +29,21 @@ assert.equal(plural(1, "recurring charge"), "1 recurring charge");
 assert.equal(plural(2, "account"), "2 accounts");
 console.log("time zones + plural ok");
 
-// Currency and locale: US default, the country's currency and locale, an amount in its own currency.
-import { dateLabel, fmtFor, fmtWith, money, money0, monthLabel, parseAmount, signed } from "./format.ts";
-assert.equal(money(1234.5), "$1,234.50");
-assert.equal(money0(-0.2), "$0");
-assert.equal(signed(-12), "+$12.00");
+// Currency and locale: rupiah by default, the country's currency and locale, an amount in its own currency.
+import { dateLabel, fmtFor, fmtWith, money, money0, moneyUnit, monthLabel, parseAmount, signed, typed, whole } from "./format.ts";
+const plain = (s: string) => s.replace(/\s/g, " ");
+assert.equal(plain(money(7543210)), "Rp 7.543.210"); // no ",00"
+assert.equal(plain(money0(-0.2)), "Rp 0");
+assert.equal(plain(signed(-12000)), "+Rp 12.000");
+assert.equal(typed("Rp 1500000"), "1.500.000");
+assert.equal(typed(""), "");
+assert.equal(whole("1.500.000"), 1500000);
+assert.ok(Number.isNaN(whole("")));
+assert.equal(moneyUnit("IDR"), 1000);
+assert.equal(moneyUnit("USD"), 1);
+const us = fmtWith(fmtFor({ country: "US" }));
+assert.equal(us.money(1234.5), "$1,234.50");
+assert.equal(us.money0(-0.2), "$0");
 const nz = fmtWith(fmtFor({ country: "NZ" }));
 assert.equal(nz.money(1234.5), "$1,234.50");
 assert.equal(nz.currency, "NZD");
@@ -42,11 +52,12 @@ const de = fmtWith(fmtFor({ country: "DE" }));
 assert.equal(de.money0(1234.4).replace(/\s/g, " "), "1.234 €");
 assert.equal(fmtWith(fmtFor({ country: "JP" })).money(1234.6).replace("￥", "¥"), "¥1,235");
 assert.equal(fmtFor({ country: "XX", currency: "AED" }).currency, "AED");
-assert.equal(fmtFor(null).currency, "USD"); // existing users without a country
+assert.equal(fmtFor(null).currency, "IDR"); // existing users without a country
 assert.equal(monthLabel(new Date("2026-03-01T00:00:00Z"), fmtFor({ country: "FR" })), "mars");
 assert.equal(de.dateLabel("2026-10-01", { day: "numeric", month: "short" }), "1. Okt.");
-assert.equal(dateLabel("2026-10-01", { day: "numeric", month: "short" }), "Oct 1");
-assert.equal(parseAmount("$1,200.50"), 1200.5);
+assert.equal(dateLabel("2026-10-01", { day: "numeric", month: "short" }), "1 Okt");
+assert.equal(parseAmount("Rp 1.200.500"), 1200500);
+assert.equal(us.parseAmount("$1,200.50"), 1200.5);
 assert.equal(de.parseAmount("1.200,50 €"), 1200.5);
 assert.equal(de.parseAmount("12,5"), 12.5);
 assert.ok(Number.isNaN(parseAmount("abc")));

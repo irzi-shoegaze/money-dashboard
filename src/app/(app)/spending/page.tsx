@@ -15,7 +15,7 @@ type Row = { icon: LucideIcon; label: string; sub: string; v: number };
 function Summary({ rows }: { rows: Row[] }) {
   return (
     <div className="space-y-3">
-      <div className="section-label px-1">Summary</div>
+      <div className="section-label px-1">Ringkasan</div>
       <section className="card overflow-hidden">
         {rows.map(({ icon: Icon, label, sub, v }, i) => (
           <div key={label} className={`flex items-center gap-4 px-5 py-4 ${i ? "border-t border-line" : ""}`}>
@@ -43,18 +43,18 @@ function IncomeSources({ txns, range }: { txns: Txn[]; range: string }) {
   const rows = [...by].filter(([, f]) => f.v > 0).sort((a, b) => b[1].v - a[1].v);
   return (
     <div className="space-y-3">
-      <div className="section-label px-1">Income breakdown</div>
+      <div className="section-label px-1">Sumber pemasukan</div>
       <section className="card overflow-hidden">
         {rows.length ? rows.map(([k, f]) => (
           <Link key={k} href={`/transactions?q=${encodeURIComponent(displayName(f.t))}${range}`} className="row-hover flex items-center gap-4 px-5 py-3 border-b border-line last:border-0">
             <Merchant name={displayName(f.t)} logo={f.t.logo_url} color={f.t.category?.color} icon={f.t.category?.icon} />
             <div className="flex-1 min-w-0">
               <div className="truncate">{displayName(f.t)}</div>
-              <div className="text-xs text-muted">{f.n === 1 ? "1 payment" : `${f.n} payments`}</div>
+              <div className="text-xs text-muted">{f.n === 1 ? "1 kali" : `${f.n} kali`}</div>
             </div>
             <span className="tabular font-medium text-good">{money(f.v, f.t.currency)}</span>
           </Link>
-        )) : <p className="px-5 py-5 text-sm text-muted">No income in these dates.</p>}
+        )) : <p className="px-5 py-5 text-sm text-muted">Tidak ada pemasukan di tanggal ini.</p>}
       </section>
     </div>
   );
@@ -81,23 +81,23 @@ async function CustomRange({ from, to, today }: { from: string; to: string; toda
   return (
     <div className="space-y-6">
       <PageDates path="/spending" from={from} to={to} today={today} />
-      <p className="text-center font-medium">{from ? label(from) : "The start"} to {label(end)}</p>
+      <p className="text-center font-medium">{from ? label(from) : "Awal"} sampai {label(end)}</p>
       <div className="grid grid-cols-1 gap-6 @5xl:grid-cols-[1.6fr_1fr] items-start">
         <div className="space-y-6">
         <div className="space-y-3">
-          <div className="section-label px-1">Spending breakdown</div>
+          <div className="section-label px-1">Rincian pengeluaran</div>
           <section className="card p-6">
-            {slices.length ? <Breakdown slices={slices} total={total} change={null} prevLabel="" monthParam={`&${new URLSearchParams(Object.entries({ from, to }).filter(([, v]) => v))}`} /> : <p className="text-sm text-muted text-center py-10">No spending in these dates.</p>}
+            {slices.length ? <Breakdown slices={slices} total={total} change={null} prevLabel="" monthParam={`&${new URLSearchParams(Object.entries({ from, to }).filter(([, v]) => v))}`} /> : <p className="text-sm text-muted text-center py-10">Tidak ada pengeluaran di tanggal ini.</p>}
           </section>
         </div>
         <IncomeSources txns={txns} range={`&${new URLSearchParams(Object.entries({ from, to }).filter(([, v]) => v))}`} />
         </div>
         <Summary rows={[
-          { icon: CirclePlus, label: "Income", sub: "Money that came in", v: income },
-          { icon: CircleMinus, label: "Spending", sub: `${spend.length} purchases`, v: total },
-          ...(loans >= 1 ? [{ icon: Landmark, label: "Loan payments", sub: "Paid toward loans", v: loans }] : []),
-          { icon: Scale, label: left >= 0 ? "Left over" : "Spent more than came in", sub: "Income minus everything that went out", v: Math.abs(left) },
-          ...(saved >= 1 ? [{ icon: PiggyBank, label: "Saved and invested", sub: "Into savings and investment accounts", v: saved }] : []),
+          { icon: CirclePlus, label: "Pemasukan", sub: "Uang yang masuk", v: income },
+          { icon: CircleMinus, label: "Pengeluaran", sub: `${spend.length} transaksi`, v: total },
+          ...(loans >= 1 ? [{ icon: Landmark, label: "Pembayaran pinjaman", sub: "Dibayar ke pinjaman", v: loans }] : []),
+          { icon: Scale, label: left >= 0 ? "Sisa" : "Keluar lebih banyak dari masuk", sub: "Pemasukan dikurangi semua yang keluar", v: Math.abs(left) },
+          ...(saved >= 1 ? [{ icon: PiggyBank, label: "Ditabung", sub: "Masuk ke tabungan dan investasi", v: saved }] : []),
         ]} />
       </div>
     </div>
@@ -135,16 +135,16 @@ export default async function Spending({ searchParams }: { searchParams: Promise
     savedByMonth(supabase, user!.id, ymd(first)),
   ]);
   // ponytail: "no transactions in 6 months" is treated as "no bank yet"; split the copy if linked-but-quiet accounts show up.
-  if (!rows.length) return <EmptyBank title="See where your money goes" body="Link a bank to get a monthly breakdown by category." />;
+  if (!rows.length) return <EmptyBank title="Lihat ke mana uangmu pergi" body="Catat atau impor transaksi untuk melihat rincian per kategori tiap bulan." />;
   const catById = new Map(allCats.map((c) => [c.id, c]));
-  const BILLS = ["RENT_AND_UTILITIES", "LOAN_PAYMENTS"];
+  const BILLS = ["RENT_AND_UTILITIES", "LOAN_PAYMENTS", "SUBSCRIPTIONS"];
   const isBillCat = (id: string | null) => BILLS.includes(catById.get(id ?? "")?.key ?? "");
   const inMonth = (r: MonthRow, d: Date) => r.month.startsWith(ymd(d).slice(0, 7));
   const countedRow = (r: MonthRow) => includeBills || !isBillCat(r.category_id);
   const counted = (t: Txn) => isSpend(t) && (includeBills || !isBillCat(t.category_id));
 
   const loansIn = (d: Date) => loans.get(ymd(d).slice(0, 7)) ?? 0;
-  // Everything that went out, whatever the Include bills switch says: loan payments too, since the money is gone.
+  // Everything that went out, whatever the Termasuk tagihan tetap switch says: loan payments too, since the money is gone.
   const bars = months.map((d) => ({ d, v: sumOf(rows.filter((r) => inMonth(r, d)), (r) => r.spend) + loansIn(d), income: sumOf(rows.filter((r) => inMonth(r, d)), (r) => r.income) }));
 
   const of = (d: Date, f: (r: MonthRow) => number, keep: (r: MonthRow) => boolean = () => true) => sumOf(rows.filter((r) => inMonth(r, d) && keep(r)), f);
@@ -182,30 +182,30 @@ export default async function Spending({ searchParams }: { searchParams: Promise
   const frequent = [...freq].filter(([, f]) => f.n > 1).sort((a, b) => b[1].n - a[1].n).slice(0, 3);
 
   const change = prevTotal ? Math.round(((total - prevTotal) / prevTotal) * 100) : null;
-  const vs = (a: number, b: number) => (Math.abs(a - b) < 1 ? `Same as ${monthLabel(prevMonth)}` : `${money0(Math.abs(a - b))} ${a > b ? "more" : "less"} than ${monthLabel(prevMonth)}`);
+  const vs = (a: number, b: number) => (Math.abs(a - b) < 1 ? `Sama dengan ${monthLabel(prevMonth)}` : `${money0(Math.abs(a - b))} lebih ${a > b ? "banyak" : "sedikit"} dari ${monthLabel(prevMonth)}`);
   const qs = (o: Record<string, string | undefined>) => "/spending?" + new URLSearchParams(Object.entries({ m, bills, span, ...o }).filter(([, v]) => v) as [string, string][]);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-center gap-2">
         {offset > -59 ? (
-          <Link scroll={false} href={qs({ m: ymd(prevMonth).slice(0, 7) })} aria-label="Earlier month" className="size-9 rounded-full border border-line grid place-items-center text-muted hover:text-ink row-hover"><ChevronLeft size={18} /></Link>
+          <Link scroll={false} href={qs({ m: ymd(prevMonth).slice(0, 7) })} aria-label="Bulan sebelumnya" className="size-9 rounded-full border border-line grid place-items-center text-muted hover:text-ink row-hover"><ChevronLeft size={18} /></Link>
         ) : <span className="size-9" />}
         <span className="min-w-36 text-center font-medium tabular-nums">{dateLabel(month, { month: "long", year: "numeric" })}</span>
         {offset < 0 ? (
-          <Link scroll={false} href={qs({ m: offset === -1 ? "now" : ymd(monthStart(now, offset + 1)).slice(0, 7) })} aria-label="Later month" className="size-9 rounded-full border border-line grid place-items-center text-muted hover:text-ink row-hover"><ChevronRight size={18} /></Link>
+          <Link scroll={false} href={qs({ m: offset === -1 ? "now" : ymd(monthStart(now, offset + 1)).slice(0, 7) })} aria-label="Bulan berikutnya" className="size-9 rounded-full border border-line grid place-items-center text-muted hover:text-ink row-hover"><ChevronRight size={18} /></Link>
         ) : <span className="size-9" />}
-        {offset < -1 && <Link scroll={false} href={qs({ m: "now" })} className="text-sm text-muted hover:text-ink underline underline-offset-4 ml-1">This month</Link>}
+        {offset < -1 && <Link scroll={false} href={qs({ m: "now" })} className="text-sm text-muted hover:text-ink underline underline-offset-4 ml-1">Bulan ini</Link>}
       </div>
 
       <PageDates path="/spending" from="" to="" today={ymd(now)} />
 
-      <nav aria-label="How much to show" className="pill-tabs max-w-full overflow-x-auto">
+      <nav aria-label="Rentang yang ditampilkan" className="pill-tabs max-w-full overflow-x-auto">
         {[
           { label: String(now.getUTCFullYear()), on: !n && year === now.getUTCFullYear(), href: qs({ span: undefined, m: "now" }) },
           { label: String(now.getUTCFullYear() - 1), on: !n && year === now.getUTCFullYear() - 1, href: qs({ span: undefined, m: `${now.getUTCFullYear() - 1}-12` }) },
-          { label: "Last 12 months", on: n === 12, href: qs({ span: "12" }) },
-          { label: "Last 6 months", on: n === 6, href: qs({ span: "6" }) },
+          { label: "12 bulan terakhir", on: n === 12, href: qs({ span: "12" }) },
+          { label: "6 bulan terakhir", on: n === 6, href: qs({ span: "6" }) },
         ].map((t) => <Link key={t.label} scroll={false} href={t.href} aria-current={t.on ? "true" : undefined} className={`pill-tab !py-1 !px-3 whitespace-nowrap ${t.on ? "pill-tab-active" : ""}`}>{t.label}</Link>)}
       </nav>
 
@@ -223,16 +223,16 @@ export default async function Spending({ searchParams }: { searchParams: Promise
       </section>
 
       <div className="space-y-3">
-        <div className="section-label px-1">Month by month</div>
+        <div className="section-label px-1">Per bulan</div>
         <section className="card overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-xs text-muted border-b border-line">
-                <th className="font-normal text-left pl-5 py-2.5">Month</th>
-                <th className="font-normal text-right px-3">Income</th>
-                <th className="font-normal text-right px-3">Expenses</th>
-                <th className="font-normal text-right px-3">Left over</th>
-                {anySaved && <th className="font-normal text-right pr-5 pl-3">Saved and invested</th>}
+                <th className="font-normal text-left pl-5 py-2.5">Bulan</th>
+                <th className="font-normal text-right px-3">Masuk</th>
+                <th className="font-normal text-right px-3">Keluar</th>
+                <th className="font-normal text-right px-3">Sisa</th>
+                {anySaved && <th className="font-normal text-right pr-5 pl-3">Ditabung</th>}
               </tr>
             </thead>
             <tbody>
@@ -258,7 +258,7 @@ export default async function Spending({ searchParams }: { searchParams: Promise
                 {anySaved && <td className="text-right pr-5 pl-3">{money0(sumOf(bars, (b) => savedIn(b.d)))}</td>}
               </tr>
               <tr className="tabular text-muted border-t border-line">
-                <td className="pl-5 py-3">Average a month</td>
+                <td className="pl-5 py-3">Rata-rata per bulan</td>
                 <td className="text-right px-3">{money0(sumOf(bars, (b) => b.income) / active)}</td>
                 <td className="text-right px-3">{money0(sumOf(bars, (b) => b.v) / active)}</td>
                 <td className="text-right px-3">{sumOf(bars, (b) => b.income - b.v) < 0 ? "-" : ""}{money0(Math.abs(sumOf(bars, (b) => b.income - b.v)) / active)}</td>
@@ -272,11 +272,11 @@ export default async function Spending({ searchParams }: { searchParams: Promise
       <div className="grid grid-cols-1 gap-6 @5xl:grid-cols-[1.6fr_1fr] items-start">
         <div className="space-y-6">
         <div className="space-y-3">
-          <div className="section-label px-1">Spending breakdown</div>
+          <div className="section-label px-1">Rincian pengeluaran</div>
           <section className="card p-6 space-y-6">
             <div className="flex justify-end">
               <Link scroll={false} href={qs({ bills: includeBills ? "0" : undefined })} className="flex items-center gap-2 text-sm">
-                Include bills
+                Termasuk tagihan tetap
                 <span className={`w-10 h-6 rounded-full p-0.5 transition ${includeBills ? "bg-good" : "bg-line"}`}>
                   <span className={`block size-5 rounded-full bg-white shadow transition ${includeBills ? "translate-x-4" : ""}`} />
                 </span>
@@ -285,7 +285,7 @@ export default async function Spending({ searchParams }: { searchParams: Promise
             {cats.length ? (
               <Breakdown slices={cats} total={total} change={change} prevLabel={monthLabel(prevMonth)} monthParam="" />
             ) : (
-              <p className="text-sm text-muted text-center py-10">No spending in {monthLabel(month)} yet.</p>
+              <p className="text-sm text-muted text-center py-10">Belum ada pengeluaran di {monthLabel(month)}.</p>
             )}
           </section>
         </div>
@@ -294,27 +294,27 @@ export default async function Spending({ searchParams }: { searchParams: Promise
 
         <div className="space-y-6">
           <Summary rows={[
-            { icon: CirclePlus, label: "Income", sub: vs(income, prevIncome), v: income },
-            { icon: ReceiptText, label: "Bills", sub: vs(billTotal, prevBills), v: billTotal },
-            { icon: CircleMinus, label: "Spending", sub: vs(total, prevTotal), v: total },
-            ...(loansIn(month) >= 1 || loansIn(prevMonth) >= 1 ? [{ icon: Landmark, label: "Loan payments", sub: vs(loansIn(month), loansIn(prevMonth)), v: loansIn(month) }] : []),
-            { icon: Scale, label: income - allOut >= 0 ? "Left over" : "Spent more than came in", sub: "Income minus everything that went out", v: Math.abs(income - allOut) },
-            ...(savedIn(month) >= 1 || savedIn(prevMonth) >= 1 ? [{ icon: PiggyBank, label: "Saved and invested", sub: vs(savedIn(month), savedIn(prevMonth)), v: savedIn(month) }] : []),
+            { icon: CirclePlus, label: "Pemasukan", sub: vs(income, prevIncome), v: income },
+            { icon: ReceiptText, label: "Tagihan tetap", sub: vs(billTotal, prevBills), v: billTotal },
+            { icon: CircleMinus, label: "Pengeluaran", sub: vs(total, prevTotal), v: total },
+            ...(loansIn(month) >= 1 || loansIn(prevMonth) >= 1 ? [{ icon: Landmark, label: "Pembayaran pinjaman", sub: vs(loansIn(month), loansIn(prevMonth)), v: loansIn(month) }] : []),
+            { icon: Scale, label: income - allOut >= 0 ? "Sisa" : "Keluar lebih banyak dari masuk", sub: "Pemasukan dikurangi semua yang keluar", v: Math.abs(income - allOut) },
+            ...(savedIn(month) >= 1 || savedIn(prevMonth) >= 1 ? [{ icon: PiggyBank, label: "Ditabung", sub: vs(savedIn(month), savedIn(prevMonth)), v: savedIn(month) }] : []),
           ]} />
 
           {!!frequent.length && (
             <div className="space-y-3">
-              <div className="section-label px-1">Frequent Spend</div>
+              <div className="section-label px-1">Paling sering</div>
               <section className="card overflow-hidden">
                 <p className="px-5 py-4 text-sm text-muted border-b border-line">
-                  You&apos;ve spent at {displayName(frequent[0][1].t)} {frequent[0][1].n} times {offset ? `in ${dateLabel(month, { month: "long" })}` : "this month"}.
+                  Kamu belanja di {displayName(frequent[0][1].t)} {frequent[0][1].n} kali {offset ? `di ${dateLabel(month, { month: "long" })}` : "bulan ini"}.
                 </p>
                 {frequent.map(([k, f]) => (
                   <div key={k} className="flex items-center gap-4 px-5 py-3 border-b border-line last:border-0">
                     <span className="size-9 rounded-full bg-canvas grid place-items-center text-xs font-semibold">{f.n}x</span>
                     <div className="flex-1 min-w-0">
                       <div className="truncate">{displayName(f.t)}</div>
-                      <div className="text-xs text-muted">Average {money(f.v / f.n, f.t.currency)}</div>
+                      <div className="text-xs text-muted">Rata-rata {money(f.v / f.n, f.t.currency)}</div>
                     </div>
                     <span className="tabular font-medium">{money(f.v, f.t.currency)}</span>
                   </div>
@@ -325,14 +325,14 @@ export default async function Spending({ searchParams }: { searchParams: Promise
 
           {!!largest.length && (
             <div className="space-y-3">
-              <div className="section-label px-1">Largest Purchases</div>
+              <div className="section-label px-1">Pengeluaran terbesar</div>
               <section className="card overflow-hidden">
                 {largest.map((t) => (
                   <div key={t.id} className="flex items-center gap-4 px-5 py-3 border-b border-line last:border-0">
                     <Merchant name={displayName(t)} logo={t.logo_url} color={t.category?.color} icon={t.category?.icon} />
                     <div className="flex-1 min-w-0">
                       <div className="truncate">{displayName(t)}</div>
-                      <div className="text-xs text-muted">{Math.round((t.amount / total) * 100)}% of spend</div>
+                      <div className="text-xs text-muted">{Math.round((t.amount / total) * 100)}% dari pengeluaran</div>
                     </div>
                     <span className="tabular font-medium">{money(t.amount, t.currency)}</span>
                   </div>

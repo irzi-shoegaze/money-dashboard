@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { allRows, getUser, moneyByMonth, today as userToday } from "@/lib/data";
 import { firstFact } from "@/lib/first-fact";
-import { dateLabel, FREQ_PER_MONTH, money0, monthStart, ymd } from "@/lib/format";
+import { dateLabel, FREQ_PER_MONTH, money0, moneyUnit, monthStart, ymd } from "@/lib/format";
 import { typicalMonth } from "@/lib/insights";
 
 const BILL = new Set(["RENT_AND_UTILITIES", "LOAN_PAYMENTS"]); // the Recurring page's bills; the rest are subscriptions
@@ -58,7 +58,7 @@ export async function GET() {
       };
     }
   }
-  const typical = typicalMonth(rows, today, oldest);
+  const typical = typicalMonth(rows, today, oldest, moneyUnit());
   const subs = s.filter((x) => !x.is_income && !BILL.has(x.category?.key ?? "")).map((x) => ({ monthly: x.average_amount * (FREQ_PER_MONTH[x.frequency] ?? 0) }));
   const fact = firstFact({ typical, interest90: interest.reduce((t, r) => t + Number(r.amount), 0), subs, top }, (n) => money0(n));
   return NextResponse.json({ ...base, status: fact ? "ready" : "thin", fact });

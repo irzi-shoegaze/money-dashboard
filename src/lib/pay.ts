@@ -6,10 +6,10 @@ export type PayGuess = { name: string; typical: number; every: "week" | "2 weeks
 
 const mid = (ns: number[]) => [...ns].sort((a, b) => a - b)[Math.floor(ns.length / 2)];
 
-export function payGuess(rows: PayRow[], skip: string[] = []): PayGuess | null {
+export function payGuess(rows: PayRow[], skip: string[] = [], unit = 1): PayGuess | null {
   const by = new Map<string, PayRow[]>();
   for (const r of rows) {
-    if (r.amount >= -200 || r.kind === "income" || r.kind === "transfer" || skip.includes(r.name)) continue;
+    if (r.amount >= -200 * unit || r.kind === "income" || r.kind === "transfer" || skip.includes(r.name)) continue;
     by.set(r.name, [...(by.get(r.name) ?? []), r]);
   }
   const found: PayGuess[] = [];

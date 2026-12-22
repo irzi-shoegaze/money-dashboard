@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
+import { countryOf } from "@/lib/countries";
 import { demoBank } from "@/lib/demo";
+import { demoBankId } from "@/lib/demo-id";
+import { saveFoundRecurring } from "@/lib/recurring-save";
 import { today as userToday } from "@/lib/data";
 import { ymd } from "@/lib/format";
 import { sameOrigin } from "@/lib/setup";
@@ -18,7 +21,9 @@ export async function POST(request: Request) {
   const { data: had } = await db.from("plaid_items").select("id").eq("plaid_item_id", ref).maybeSingle();
   if (had) return NextResponse.json({ error: "You already have the made-up bank." }, { status: 409 });
 
-  const { accounts, txns, streams } = demoBank(ymd(await userToday()));
+  const day = ymd(await userToday());
+  const indonesia = countryOf(user.user_metadata?.profile?.country).code === "ID";
+  const { accounts, txns, streams } = (indonesia ? demoBankId : demoBank)(day);
   const { data: cats } = await db.from("categories").select("id, key").is("user_id", null);
   const cat = new Map((cats ?? []).map((c) => [c.key as string, c.id as string]));
   const { data: item, error } = await db.from("plaid_items").insert({
@@ -32,8 +37,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Couldn't add the made-up bank." }, { status: 500 });
   };
   const { data: saved, error: e1 } = await db.from("accounts").insert(accounts.map((a) => ({
-    user_id: user.id, item_id: item.id, plaid_account_id: `${ref}:${a.key}`, name: a.name, official_name: null, mask: a.mask,
-    type: a.type, subtype: a.subtype, current_balance: a.balance, available_balance: a.type === "credit" ? null : a.balance, credit_limit: a.type === "credit" ? 5000 : null, currency: "USD",
+    user_id: user.id, item_id: item.id, plaid_account_id: `${ref}:${a.key}`, name: a.name, official_name: null, mask: a.mask || null,
+    type: a.type, subtype: a.subtype, current_balance: a.balance, available_balance: a.type === "credit" ? null : a.balance, credit_limit: a.type === "credit" ? 5000 : null, currency: indonesia ? "IDR" : "USD",
   }))).select("id, plaid_account_id");
   if (e1) return fail("accounts", e1);
   const acct = new Map((saved ?? []).map((a) => [String(a.plaid_account_id).split(":").pop()!, a.id as string]));
@@ -48,5 +53,6 @@ export async function POST(request: Request) {
     active: true, status: "MATURE", category_id: cat.get(s.category) ?? null,
   })));
   if (e3) return fail("bills", e3);
+  if (indonesia) await saveFoundRecurring(user.id, day); // spotted from the rows, as with a real import
   return NextResponse.json({ ok: true, institution: "Demo Bank (made-up)", accounts: accounts.length, added: txns.length });
 }

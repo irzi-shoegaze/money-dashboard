@@ -22,8 +22,8 @@ export function WeekCard() {
   return (
     <section className="card p-5 space-y-2.5">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-muted">Your week · {dateLabel(c.created_at.slice(0, 10), { month: "short", day: "numeric" })}</span>
-        <AskButton q="Talk me through my week: what changed, and what should I do about it?" className="text-sm text-muted hover:text-ink">Ask about this</AskButton>
+        <span className="text-sm text-muted">Minggumu · {dateLabel(c.created_at.slice(0, 10), { month: "short", day: "numeric" })}</span>
+        <AskButton q="Jelaskan minggu keuanganku: apa yang berubah, dan apa yang sebaiknya kulakukan?" className="text-sm text-muted hover:text-ink">Tanya soal ini</AskButton>
       </div>
       <ul className="space-y-1.5 text-sm list-disc pl-5">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
     </section>

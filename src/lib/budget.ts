@@ -1,10 +1,11 @@
 // Pure budget maths. No "@/" imports so `node src/lib/budget.test.ts` can run it.
 
 // Nudge size and rounding step grow with the amount: $10 under $200, $25 under $1,000, then $50.
-export const step = (n: number) => (n < 200 ? 10 : n < 1000 ? 25 : 50);
+// unit: what a dollar step is worth in the currency (moneyUnit in format.ts), Rp1.000 for rupiah.
+export const step = (n: number, unit = 1) => unit * (n < 200 * unit ? 10 : n < 1000 * unit ? 25 : 50);
 
 // A suggested budget: the average rounded up to the next step.
-export const roundUp = (n: number) => (n > 0 ? Math.ceil(n / step(n)) * step(n) : 0);
+export const roundUp = (n: number, unit = 1) => (n > 0 ? Math.ceil(n / step(n, unit)) * step(n, unit) : 0);
 
 // The middle value: one unusual month (a holiday, a big repair) doesn't set the budget. Averages the middle two when even.
 export function median(ns: number[]) {
@@ -14,21 +15,21 @@ export function median(ns: number[]) {
 }
 
 // "August, September and October" from ["2026-10", "2026-08", "2026-09"].
-export function monthList(months: string[]) {
-  const names = [...months].sort().map((m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }));
-  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+export function monthList(months: string[], locale = "en-US", and = "and") {
+  const names = [...months].sort().map((m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(locale, { month: "long", timeZone: "UTC" }));
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} ${and} ${names.at(-1)}`;
 }
 
 // A suggested budget for a category: the 3-month average, but never below what is already spent this month, rounded up.
 // "Use these" never puts the user over budget on day one.
-export const suggest = (avg: number, spentThisMonth: number) => roundUp(Math.max(avg, spentThisMonth));
+export const suggest = (avg: number, spentThisMonth: number, unit = 1) => roundUp(Math.max(avg, spentThisMonth), unit);
 
 // A budget is "well off" when it is $25 and a fifth or more away from the suggested amount. Small gaps are noise.
-export const wellOff = (budget: number, suggested: number) => suggested > 0 && Math.abs(budget - suggested) >= Math.max(25, budget * 0.2);
+export const wellOff = (budget: number, suggested: number, unit = 1) => suggested > 0 && Math.abs(budget - suggested) >= Math.max(25 * unit, budget * 0.2);
 
 // What the Suggest sheet offers: budgets well off from real spending (biggest gap first), then main categories with no budget.
-export function retune<C extends { id: string; suggested: number; main: boolean }>(cats: C[], budgets: Record<string, number>): C[] {
-  const off = cats.filter((c) => c.id in budgets && wellOff(budgets[c.id], c.suggested)).sort((a, b) => Math.abs(b.suggested - budgets[b.id]) - Math.abs(a.suggested - budgets[a.id]));
+export function retune<C extends { id: string; suggested: number; main: boolean }>(cats: C[], budgets: Record<string, number>, unit = 1): C[] {
+  const off = cats.filter((c) => c.id in budgets && wellOff(budgets[c.id], c.suggested, unit)).sort((a, b) => Math.abs(b.suggested - budgets[b.id]) - Math.abs(a.suggested - budgets[a.id]));
   const fresh = cats.filter((c) => c.main && !(c.id in budgets)).sort((a, b) => b.suggested - a.suggested);
   return [...off, ...fresh];
 }

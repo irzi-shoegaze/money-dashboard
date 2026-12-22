@@ -82,16 +82,16 @@ export function Breakdown({ slices, total, change, prevLabel, monthParam }: { sl
           {h ? (
             <div key={h.id}>
               <div className="text-xs" style={{ color: h.color }}>{h.label}</div>
-              <div className="text-2xl font-semibold tabular">{money(h.v)}</div>
-              <div className="text-xs text-muted mt-1">{pct(h.v)}% of spend</div>
+              <div className="text-xl font-semibold tabular">{money(h.v)}</div>
+              <div className="text-xs text-muted mt-1">{pct(h.v)}% dari pengeluaran</div>
             </div>
           ) : (
             <div>
-              <div className="text-xs text-muted">Total spend</div>
-              <div className="text-2xl font-semibold tabular">{money(total)}</div>
+              <div className="text-xs text-muted">Total keluar</div>
+              <div className="text-xl font-semibold tabular">{money(total)}</div>
               {change !== null && (
                 <div className="text-xs text-muted flex items-center justify-center gap-1 mt-1">
-                  {change > 0 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}{Math.abs(change)}% from {prevLabel}
+                  {change > 0 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}{Math.abs(change)}% dari {prevLabel}
                 </div>
               )}
             </div>
@@ -113,10 +113,10 @@ export function Breakdown({ slices, total, change, prevLabel, monthParam }: { sl
                 <CategoryIcon icon={c.icon} color={c.color} size={36} />
                 <div className="flex-1">
                   <div className="font-medium">{c.label}</div>
-                  <div className="text-xs text-muted">{pct(c.v)}% of spend</div>
+                  <div className="text-xs text-muted">{pct(c.v)}% dari pengeluaran</div>
                 </div>
                 <span className={`hidden @md:inline text-xs tabular ${delta > 0 ? "text-bad" : "text-good"}`}>{delta > 0 ? "↑" : "↓"} {money0(Math.abs(delta))}</span>
-                <span className="w-24 text-right tabular font-medium">{money(c.v)}</span>
+                <span className="min-w-24 text-right tabular font-medium">{money(c.v)}</span>
               </Link>
             </li>
           );

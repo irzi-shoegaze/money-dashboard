@@ -50,19 +50,19 @@ assert.deepEqual(b.bigCategories!.map((c) => c.category), ["Other", "Dining & dr
 const bl = factLines(b);
 assert.match(bl[0], /\$849\.00 in the last 7 days and \$7,186\.00/);
 assert.match(bl[1], /\$3,946\.00 more than a typical month's income of \$3,240\.00/);
-assert.match(bl.join(" "), /Low cash: \$0\.00 available in checking\./);
+assert.match(bl.join(" "), /tinggal \$0\.00\./);
 assert.match(bl.at(-1)!, /Checking balance: \$500\.00, \$0\.00 available\./);
 // Plenty of cash and spending under income: no alarm lines.
 const calm = checkinFacts({ txns: busy.slice(2), streams: [], cash: 5000, available: 5000, income: 6000, today });
 assert.equal(calm.lowCash, false);
-assert.ok(!factLines(calm).some((l) => /more than a typical|Low cash/.test(l)));
+assert.ok(!factLines(calm).some((l) => /more than a typical|tinggal/.test(l)));
 // Safe to spend's cash (checking plus savings): $0 available in checking but $6,000 in savings is not low cash.
 const saved = checkinFacts({ txns: busy, streams: [], cash: 500, available: 0, spendable: 6000, spendableIn: "available in checking and savings", income: 3240, today });
 assert.equal(saved.lowCash, false);
 const thin = checkinFacts({ txns: busy, streams: [], cash: 500, available: 0, spendable: 40, spendableIn: "available in checking and savings", income: 3240, today });
 assert.equal(thin.lowCash, true);
-assert.match(factLines(thin).join(" "), /Low cash: \$40\.00 available in checking and savings\./);
-assert.match(changeLines(thin, { $: (n) => usd.format(n) }).join(" "), /Low cash: \$40\.00 available in checking and savings\./);
+assert.match(factLines(thin).join(" "), /tinggal \$40\.00\./);
+assert.match(changeLines(thin, { $: (n) => usd.format(n) }).join(" "), /tinggal \$40\.00\./);
 // A check-in saved before these fields existed still prints.
 assert.ok(factLines({ unusual: [], newSubs: [], priceUps: [], upcoming: [], upcomingTotal: 0, cash: 10 }).length === 1);
 
@@ -79,7 +79,7 @@ assert.equal(w1.tips![0].amount, 0);
 assert.match(tipText(w1.tips![0], { $ }), /^Spend only on bills and essentials until Oct 31\. This month is already \$675\.49 past/);
 assert.match(tipText(w1.tips![1], { $ }), /Pause Dining & drinks spending until Oct 31\. It's at \$400\.00 of its \$300\.00 budget\./);
 assert.match(tipText(w1.tips![2], { $ }), /Ask Netflix for the old price of \$15\.49 before Oct 28/);
-assert.deepEqual(trackLines(w1, $).slice(1), ["1 of 2 budgets on track. Over: Dining & drinks $400.00 of $300.00."]);
+assert.deepEqual(trackLines(w1, $).slice(1), ["1 dari 2 budget aman. Lewat: Dining & drinks $400.00 dari $300.00."]);
 assert.deepEqual(w1.checks, [], "no review last week, nothing to check");
 // A week later: Spotify gone, $250 more spent, checking down, Netflix back to its old price.
 const w2 = checkinFacts({
@@ -91,13 +91,15 @@ assert.equal(w2.cashChange, -300);
 assert.deepEqual(w2.checks!.map((c) => [c.tip.kind, c.ok]), [["pace", false], ["budget", false], ["hike", true]]);
 assert.equal(checkText(w2.checks![2], { $ }), "Netflix is back to $15.49.");
 const cl = changeLines(w2, { $ });
-assert.ok(cl.includes("Spotify no longer shows as a recurring charge."));
-assert.ok(cl.includes("Checking is down $300.00 since last week's review, at $600.00."));
+assert.ok(cl.includes("Spotify tidak lagi muncul sebagai tagihan rutin."));
+assert.ok(cl.includes("Saldo turun $300.00 sejak minggu lalu, sekarang $600.00."));
 // Summary level: placeholder names, no merchant.
 assert.ok(!changeLines(w2, { $, name: () => "<S1>" }).join(" ").includes("Spotify"));
 // The AI may round a figure it was given, never bring a new one.
 assert.ok(sameDollars("Checking fell about $300 this week.", cl));
 assert.ok(!sameDollars("You could save $5,000.", cl));
+assert.ok(sameDollars("Keluar sekitar Rp1,5 juta.", ["Keluar Rp 1.500.000."]));
+assert.ok(!sameDollars("Hemat Rp900 ribu.", ["Keluar Rp 1.500.000."]));
 // No income: no monthly total, no pace tip.
 const ni = checkinFacts({ txns: spent, streams: [rent], cash: 900, usualSpend: 3000, today });
 assert.equal(ni.left, null);

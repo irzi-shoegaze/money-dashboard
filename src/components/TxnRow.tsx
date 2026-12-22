@@ -31,13 +31,13 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
   // A partner's shared row is read-only here: RLS lets you see it, not change it.
   const mine = !t.account?.owner_label;
   const cat = cats.find((c) => c.id === catId);
-  const label = (id: string) => cats.find((c) => c.id === id)?.label ?? "Uncategorized";
-  const options = [{ value: "", label: "Uncategorized", icon: <CategoryIcon size={26} /> }, ...categoryOptions(cats)];
+  const label = (id: string) => cats.find((c) => c.id === id)?.label ?? "Tanpa kategori";
+  const options = [{ value: "", label: "Tanpa kategori", icon: <CategoryIcon size={26} /> }, ...categoryOptions(cats, catId)];
   // A new rule starts from this merchant ("Uber", not "UBER *TRIP 8812") and the category it has now.
   const newRule = (category_id = catId) => setRule(emptyRule({ match: t.merchant_name ?? t.name, category_id: category_id || null }));
   const ruleLink = (
     <button type="button" onClick={() => newRule()} className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-sm hover:bg-[var(--hover)]">
-      <Wand2 size={16} className="text-muted" /> Create a rule for {t.merchant_name ?? name}
+      <Wand2 size={16} className="text-muted" /> Buat aturan untuk {t.merchant_name ?? name}
     </button>
   );
 
@@ -47,7 +47,7 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
     createClient().from("transactions").update(patch).eq("id", t.id).select("id").then(({ data, error }) => {
       if (error || !data?.length) {
         rollback();
-        toast("Couldn't save that. Try again.");
+        toast("Gagal menyimpan. Coba lagi.");
       } else if (refresh) router.refresh();
     });
   }
@@ -58,12 +58,12 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
     // A category picked by hand is a checked one: "Is this right?" stops asking about it (checked_at, 0023).
     save({ category_id: next || null, checked_at: new Date().toISOString() }, () => setCatId(prev));
     toast(
-      `${name} moved to ${label(next)}`,
+      `${name} dipindah ke ${label(next)}`,
       () => {
         setCatId(prev);
         save({ category_id: prev || null }, () => setCatId(next));
       },
-      next ? { label: "Always", run: () => newRule(next) } : undefined,
+      next ? { label: "Selalu begini", run: () => newRule(next) } : undefined,
     );
   }
 
@@ -71,7 +71,7 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
     const prev = tags;
     setTags(next);
     save({ tags: next }, () => setTags(prev));
-    toast(next.length ? `Tags saved for ${name}` : `Tags removed from ${name}`, () => {
+    toast(next.length ? `Tag ${name} disimpan` : `Tag ${name} dihapus`, () => {
       setTags(prev);
       save({ tags: prev }, () => setTags(next));
     });
@@ -79,9 +79,9 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
 
   async function remove() {
     const { data, error } = await createClient().from("transactions").delete().eq("id", t.id).select("id");
-    if (error || !data?.length) return toast("Couldn't delete that.");
+    if (error || !data?.length) return toast("Gagal menghapus.");
     setSheet(false);
-    toast(`${name} deleted`);
+    toast(`${name} dihapus`);
     router.refresh();
   }
 
@@ -89,7 +89,7 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
     const next = !ignored;
     setIgnored(next);
     save({ ignored: next }, () => setIgnored(!next), true);
-    toast(next ? `${name} hidden from totals` : `${name} counted again`, () => {
+    toast(next ? `${name} tidak dihitung lagi` : `${name} dihitung lagi`, () => {
       setIgnored(!next);
       save({ ignored: !next }, () => setIgnored(next), true);
     });
@@ -110,17 +110,17 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
           <Merchant name={name} logo={t.logo_url} color={cat?.color} icon={cat?.icon} />
           <div className="min-w-0">
             <div className="truncate max-w-28 @md:max-w-48 @2xl:max-w-72">{name}</div>
-            {to && <div className="text-xs text-muted">To {to}</div>}
-            {(t.pending || t.manual) && <div className="text-xs text-muted">{t.pending ? "Pending" : mine ? "Added by you" : `Added by ${t.account?.owner_label}`}</div>}
+            {to && <div className="text-xs text-muted">Ke {to}</div>}
+            {(t.pending || t.manual) && <div className="text-xs text-muted">{t.pending ? "Tertunda" : mine ? "Dicatat sendiri" : `Dicatat ${t.account?.owner_label}`}</div>}
             {!!tags.length && <div className="flex flex-wrap gap-1 mt-1">{tags.map((g) => <TagChip key={g} tag={g} />)}</div>}
             {!mine && t.note && <div className="mt-1 text-xs text-muted">{t.note}</div>}
             {mine && noteOpen && (
               <input
                 defaultValue={t.note ?? ""}
                 autoFocus={!t.note}
-                placeholder="Add a note"
-                aria-label={`Note for ${name}`}
-                onBlur={(e) => e.target.value !== (t.note ?? "") && (save({ note: e.target.value || null }, () => {}), toast("Note saved"))}
+                placeholder="Tambah catatan"
+                aria-label={`Catatan ${name}`}
+                onBlur={(e) => e.target.value !== (t.note ?? "") && (save({ note: e.target.value || null }, () => {}), toast("Catatan disimpan"))}
                 className="mt-1 text-xs border-b border-line focus:border-ink w-56 bg-transparent"
               />
             )}
@@ -130,7 +130,7 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
       <td className="px-2 py-3 hidden @2xl:table-cell">
         {mine ? <Dropdown
           variant="inline"
-          label={`Category for ${name}`}
+          label={`Kategori ${name}`}
           value={catId}
           options={options.map((o) => (o.value === catId ? { ...o, icon: <CategoryIcon icon={cat?.icon} color={cat?.color} size={30} /> } : o))}
           onChange={setCategory}
@@ -141,18 +141,18 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
       </td>
       <td ref={actions} className="px-2 py-3 hidden @2xl:table-cell">
         {mine && <div className="flex gap-1 text-muted">
-          <TagButton tags={tags} all={allTags} label={`Tags for ${name}`} onSave={saveTags} />
-          <button title="Add a note" aria-label={`Add a note to ${name}`} onClick={() => setNoteOpen(true)} className={`p-2.5 rounded-lg hover:bg-[var(--hover)] hover:text-ink ${t.note ? "text-ink" : ""}`}><NotebookPen size={17} /></button>
+          <TagButton tags={tags} all={allTags} label={`Tag ${name}`} onSave={saveTags} />
+          <button title="Tambah catatan" aria-label={`Tambah catatan ke ${name}`} onClick={() => setNoteOpen(true)} className={`p-2.5 rounded-lg hover:bg-[var(--hover)] hover:text-ink ${t.note ? "text-ink" : ""}`}><NotebookPen size={17} /></button>
           <button
-            title={ignored ? "Count in totals again" : "Hide from totals"}
-            aria-label={ignored ? `Count ${name} in totals again` : `Hide ${name} from totals`}
+            title={ignored ? "Hitung lagi" : "Jangan dihitung"}
+            aria-label={ignored ? `Hitung ${name} lagi` : `Jangan hitung ${name}`}
             aria-pressed={ignored}
             onClick={toggleIgnore}
             className={`p-2.5 rounded-lg hover:bg-[var(--hover)] ${ignored ? "text-bad" : "hover:text-ink"}`}
           >
             <Ban size={17} />
           </button>
-          {t.manual && <button title="Delete" aria-label={`Delete ${name}`} onClick={remove} className="p-2.5 rounded-lg hover:bg-[var(--hover)] hover:text-bad"><Trash2 size={17} /></button>}
+          {t.manual && <button title="Hapus" aria-label={`Hapus ${name}`} onClick={remove} className="p-2.5 rounded-lg hover:bg-[var(--hover)] hover:text-bad"><Trash2 size={17} /></button>}
         </div>}
       </td>
       <td className={`pl-2 pr-4 @2xl:pr-6 py-3 text-right tabular font-medium whitespace-nowrap ${t.amount < 0 ? "text-good" : ""} ${ignored ? "line-through text-muted" : ""}`}>
@@ -173,36 +173,36 @@ export function TxnRow({ t, cats, allTags = [], to }: { t: Txn; cats: Category[]
             <div className="text-xs text-muted">{dayLabel(t.date)}{t.account ? ` · ${t.account.name}${t.account.owner_label ? ` (${t.account.owner_label})` : ""}` : ""}</div>
           </div>
           <span className={`tabular font-semibold ${t.amount < 0 ? "text-good" : ""}`}>{signed(t.amount, t.currency)}</span>
-          <button type="button" aria-label="Close" onClick={() => setSheet(false)} className="p-2.5 -mr-2 rounded-full hover:bg-[var(--hover)]"><X size={18} /></button>
+          <button type="button" aria-label="Tutup" onClick={() => setSheet(false)} className="p-2.5 -mr-2 rounded-full hover:bg-[var(--hover)]"><X size={18} /></button>
         </div>
         {mine ? (
           <>
             <div className="space-y-1.5">
-              <span className="block text-sm font-medium">Category</span>
-              <Dropdown label="Category" value={catId} options={options} onChange={setCategory} placeholder="Uncategorized" searchable footer={ruleLink} />
+              <span className="block text-sm font-medium">Kategori</span>
+              <Dropdown label="Kategori" value={catId} options={options} onChange={setCategory} placeholder="Tanpa kategori" searchable footer={ruleLink} />
             </div>
             <div className="space-y-1.5">
-              <span className="block text-sm font-medium">Tags</span>
+              <span className="block text-sm font-medium">Tag</span>
               <TagEditor value={tags} onChange={saveTags} all={allTags} />
             </div>
             <label className="block space-y-1.5">
-              <span className="text-sm font-medium">Note</span>
+              <span className="text-sm font-medium">Catatan</span>
               <input
                 defaultValue={t.note ?? ""}
-                placeholder="Add a note"
-                onBlur={(e) => e.target.value !== (t.note ?? "") && (save({ note: e.target.value || null }, () => {}), toast("Note saved"))}
+                placeholder="Tambah catatan"
+                onBlur={(e) => e.target.value !== (t.note ?? "") && (save({ note: e.target.value || null }, () => {}), toast("Catatan disimpan"))}
                 className="select"
               />
             </label>
-            <button onClick={toggleIgnore} className="btn w-full !py-2.5">{ignored ? "Count in totals again" : "Hide from totals"}</button>
-            {t.manual && <button onClick={remove} className="btn w-full !py-2.5 text-bad">Delete transaction</button>}
+            <button onClick={toggleIgnore} className="btn w-full !py-2.5">{ignored ? "Hitung lagi" : "Jangan dihitung"}</button>
+            {t.manual && <button onClick={remove} className="btn w-full !py-2.5 text-bad">Hapus transaksi</button>}
           </>
         ) : (
           <div className="space-y-3 text-sm">
             <div className="flex items-center gap-2.5"><CategoryIcon icon={cat?.icon} color={cat?.color} size={26} />{label(catId)}</div>
             {!!tags.length && <div className="flex flex-wrap gap-1">{tags.map((g) => <TagChip key={g} tag={g} />)}</div>}
             {t.note && <p className="text-muted">{t.note}</p>}
-            <p className="text-xs text-muted">Shared by {t.account?.owner_label}. Only they can edit it.</p>
+            <p className="text-xs text-muted">Dibagikan {t.account?.owner_label}. Hanya pemiliknya yang bisa mengubah.</p>
           </div>
         )}
       </Modal>

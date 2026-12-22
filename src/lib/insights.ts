@@ -26,18 +26,18 @@ export function cashWords(accts: Acct[]) {
   return { where: kinds.size === 1 ? [...kinds][0] : "checking and savings", available: cash.some((a) => a.available_balance != null) };
 }
 
-// Typical month: the average of the last 3 full calendar months before this one that have income ($100 or more).
+// Typical month: the average of the last 3 full calendar months before this one that have income ($100 or more; unit scales it for the currency).
 // A month the history starts partway through is left out, and so is a month with no income in it: linked accounts
 // often reach back months with only a few cents of interest before the paychecks start, and $0.12 is not a typical
 // income. With no such month yet, everything from the first month with income (or the first row, if later) to today,
 // scaled to a month, once that covers 14 days or more. Null below that, or with no income at all.
 // Every "about $X a month" income on screen comes from this (Budgets, For you, Optimize, the check-in).
 // ponytail: a real month with no pay (a job gap) is skipped, not averaged in as $0; count it once there's a way to tell.
-export function typicalMonth(rows: { month: string; income: number; spend: number }[], today: string, oldest: string | null) {
+export function typicalMonth(rows: { month: string; income: number; spend: number }[], today: string, oldest: string | null, unit = 1) {
   if (!oldest) return null;
   const [y, m] = today.split("-").map(Number);
   const of = (months: string[], f: (r: (typeof rows)[number]) => number) => sum(rows.filter((r) => months.includes(r.month.slice(0, 7))).map(f));
-  const paid = (ym: string) => of([ym], (r) => r.income) >= 100;
+  const paid = (ym: string) => of([ym], (r) => r.income) >= 100 * unit;
   const full = [1, 2, 3].map((k) => new Date(Date.UTC(y, m - 1 - k, 1)).toISOString().slice(0, 7)).filter((ym) => `${ym}-01` >= oldest && paid(ym));
   if (full.length) return { income: of(full, (r) => r.income) / full.length, spend: of(full, (r) => r.spend) / full.length, months: full.length, list: full };
   const seen = [...new Set(rows.map((r) => r.month.slice(0, 7)))].sort();

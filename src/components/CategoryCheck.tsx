@@ -10,7 +10,7 @@ import { useMoney } from "@/components/Money";
 import { categoryOptions, emptyRule, saveRule } from "@/components/RuleForm";
 import { toast } from "@/components/Toast";
 import type { Category } from "@/lib/data";
-import { displayName, plural } from "@/lib/format";
+import { displayName } from "@/lib/format";
 import { matches } from "@/lib/rules";
 import { fetchChecks, REASON_TEXT, type CheckRow, type Reason } from "@/lib/unsure";
 import { createClient } from "@/utils/supabase/client";
@@ -42,27 +42,27 @@ function CheckItem({ t, cats, onAnswer }: { t: Row; cats: Category[]; onAnswer: 
         <Merchant name={name} logo={t.logo_url} icon={t.category?.icon} color={t.category?.color} />
         <div className="flex-1 min-w-0">
           <div className="text-sm font-medium truncate">{name}</div>
-          <div className="text-xs text-muted">{dayLabel(t.date)} · {REASON_TEXT[t.reason]}{t.same.length > 1 ? ` · ${plural(t.same.length, "transaction")} like this` : ""}</div>
+          <div className="text-xs text-muted">{dayLabel(t.date)} · {REASON_TEXT[t.reason]}{t.same.length > 1 ? ` · ${t.same.length} transaksi serupa` : ""}</div>
         </div>
         <div className="text-right shrink-0">
           <div className={`text-sm tabular ${t.amount < 0 ? "text-good" : ""}`}>{signed(t.amount, t.currency)}</div>
-          <div className="text-xs text-muted">{has ? t.category!.label : "No category"}</div>
+          <div className="text-xs text-muted">{has ? t.category!.label : "Tanpa kategori"}</div>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-11">
         {changing ? (
           <div className="w-full max-w-xs">
-            <Dropdown label={`Category for ${name}`} value="" options={categoryOptions(cats)} onChange={(v) => v && answer(v)} placeholder="Pick a category" searchable />
+            <Dropdown label={`Kategori ${name}`} value="" options={categoryOptions(cats)} onChange={(v) => v && answer(v)} placeholder="Pilih kategori" searchable />
           </div>
         ) : (
           <span className="flex gap-2">
-            <button type="button" disabled={busy} onClick={() => answer(t.category_id)} className="btn">Yes</button>
-            <button type="button" disabled={busy} onClick={() => setChanging(true)} className="btn">Change</button>
+            <button type="button" disabled={busy} onClick={() => answer(t.category_id)} className="btn">Benar</button>
+            <button type="button" disabled={busy} onClick={() => setChanging(true)} className="btn">Ubah</button>
           </span>
         )}
         <label className="flex items-center gap-2 text-sm text-muted cursor-pointer min-w-0">
           <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} className="size-4 shrink-0 accent-[var(--color-ink)]" />
-          <span className="truncate">Always do this for {name}</span>
+          <span className="truncate">Selalu begini untuk {name}</span>
         </label>
       </div>
     </li>
@@ -82,7 +82,7 @@ export function CategoryCheck({ initial, cats: catsIn, onEmpty, title, closed = 
 
   useEffect(() => {
     if (!initial) uid().then((id) => (id ? fetchChecks(db(), id) : { rows: [], total: 0 })).then((c) => setChecks(c as Checks));
-    if (!catsIn) db().from("categories").select("id, key, label, icon, color, kind").order("label").then(({ data }) => setCats((data ?? []) as Category[]));
+    if (!catsIn) db().from("categories").select("id, key, label, icon, color, kind, hidden").order("label").then(({ data }) => setCats((data ?? []) as Category[]));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A rule applied from the chat: the page refreshes with a shorter list.
@@ -98,7 +98,7 @@ export function CategoryCheck({ initial, cats: catsIn, onEmpty, title, closed = 
     const changed = categoryId !== t.category_id;
     const now = new Date().toISOString();
     const { error } = await db().from("transactions").update({ checked_at: now, ...(changed ? { category_id: categoryId } : {}) }).in("id", t.same);
-    if (error) return void toast("Couldn't save that. Try again.");
+    if (error) return void toast("Gagal menyimpan. Coba lagi.");
     // "Always": a rule for this merchant, applied to past rows too. The other shown rows it covers are answered with it.
     let done = t.same;
     if (always && categoryId) {
@@ -109,7 +109,7 @@ export function CategoryCheck({ initial, cats: catsIn, onEmpty, title, closed = 
         const covered = checks!.rows.filter((x) => x.id !== t.id && matches(draft, x)).flatMap((x) => x.same);
         if (covered.length) await db().from("transactions").update({ checked_at: now }).in("id", covered);
         done = [...t.same, ...covered];
-        toast(r.updated ? `Rule saved. Updated ${plural(r.updated, "past transaction")}.` : "Rule saved.");
+        toast(r.updated ? `Aturan disimpan. ${r.updated} transaksi lama ikut diperbarui.` : "Aturan disimpan.");
       }
     }
     const left = checks!.rows.filter((x) => !done.includes(x.id));
@@ -145,7 +145,7 @@ export function CategoryCheck({ initial, cats: catsIn, onEmpty, title, closed = 
     if (!plan) return;
     const now = new Date().toISOString();
     for (let i = 0; i < plan.keep.length; i += 200) await db().from("transactions").update({ checked_at: now }).in("id", plan.keep.slice(i, i + 200));
-    toast(plan.left ? `Done. ${plural(plan.left, "transaction")} with no category still need you.` : "Done. Every category is checked.");
+    toast(plan.left ? `Selesai. ${plan.left} transaksi tanpa kategori masih perlu kamu isi.` : "Selesai. Semua kategori sudah dicek.");
     setPlan(null);
     const id = await uid();
     setChecks(id ? ((await fetchChecks(db(), id, undefined, limit)) as Checks) : { rows: [], total: 0 });
@@ -154,14 +154,14 @@ export function CategoryCheck({ initial, cats: catsIn, onEmpty, title, closed = 
   const fixAll = plan ? (
     <div className="w-full flex flex-wrap items-center gap-2 text-sm">
       <span className="text-muted">
-        {plan.keep.length ? `Keep ${plural(plan.keep.length, "transaction")} in the category your bank gave them.` : "Nothing to keep: these have no category yet."}
-        {plan.left ? ` ${plural(plan.left, "transaction")} with no category will still need you.` : ""}
+        {plan.keep.length ? `${plan.keep.length} transaksi tetap di kategorinya sekarang.` : "Semuanya memang belum punya kategori."}
+        {plan.left ? ` ${plan.left} transaksi tanpa kategori masih perlu kamu isi.` : ""}
       </span>
-      {!!plan.keep.length && <button type="button" className="btn-primary" onClick={doAll}>Do it</button>}
-      <button type="button" className="text-muted hover:text-ink" onClick={() => setPlan(null)}>Cancel</button>
+      {!!plan.keep.length && <button type="button" className="btn-primary" onClick={doAll}>Lanjut</button>}
+      <button type="button" className="text-muted hover:text-ink" onClick={() => setPlan(null)}>Batal</button>
     </div>
   ) : (
-    <button type="button" onClick={planAll} className="btn">They look right</button>
+    <button type="button" onClick={planAll} className="btn">Semua sudah benar</button>
   );
 
   // More of the same list, biggest first. Anything already answered is gone from it.
@@ -180,35 +180,35 @@ export function CategoryCheck({ initial, cats: catsIn, onEmpty, title, closed = 
     return initial === undefined && !onEmpty ? null : (
       <section className="card p-6 flex items-center gap-3" role="status">
         <span className="size-8 rounded-full bg-brand-soft text-brand grid place-items-center shrink-0"><Check size={16} /></span>
-        <span className="text-sm">Every category is checked.</span>
+        <span className="text-sm">Semua kategori sudah dicek.</span>
       </section>
     );
-  const head = title ?? `${checks.total} to check`;
+  const head = title ?? `${checks.total} perlu dicek`;
   // closed (the Transactions page): one line until they open it, so the list stays in view.
   if (!open)
     return (
       <section className="card px-5 md:px-6 py-4 flex flex-wrap items-center gap-x-4 gap-y-2" aria-labelledby="check-title">
         <div className="flex-1 min-w-48">
           <div id="check-title" className="card-title">{head}</div>
-          <p className="text-sm text-muted">Is this right? Tips are only as good as your categories.</p>
+          <p className="text-sm text-muted">Sudah benar? Makin rapi kategorinya, makin tepat ringkasannya.</p>
         </div>
-        {!plan && <button type="button" onClick={() => setOpen(true)} className="btn">Check them</button>}
+        {!plan && <button type="button" onClick={() => setOpen(true)} className="btn">Cek sekarang</button>}
         {fixAll}
       </section>
     );
   return (
     <section className="card px-5 md:px-6 pt-5 pb-1" aria-labelledby="check-title">
       <div id="check-title" className="card-title">{head}</div>
-      <p className="text-sm text-muted mt-1">Is this right? Tips are only as good as your categories.</p>
+      <p className="text-sm text-muted mt-1">Sudah benar? Makin rapi kategorinya, makin tepat ringkasannya.</p>
       <div className="flex flex-wrap items-center gap-2 mt-3">
         {fixAll}
-        {!plan && <button type="button" onClick={sortWithAI} className="btn inline-flex items-center gap-1.5"><Sparkles size={15} /> Ask AI to sort these</button>}
+        {!plan && <button type="button" onClick={sortWithAI} className="btn inline-flex items-center gap-1.5"><Sparkles size={15} /> Minta AI bantu</button>}
       </div>
       <ul className="mt-2">{checks.rows.map((t) => <CheckItem key={t.id} t={t} cats={cats} onAnswer={onAnswer} />)}</ul>
       {checks.rows.length < checks.total && (
         <div className="flex flex-wrap items-center justify-between gap-3 py-4 border-t border-line">
-          <span className="text-sm text-muted tabular">Showing {checks.rows.length} of {checks.total}</span>
-          <button type="button" onClick={showMore} disabled={loading} className="btn">{loading ? "Loading..." : `Show ${Math.min(20, checks.total - checks.rows.length)} more`}</button>
+          <span className="text-sm text-muted tabular">Tampil {checks.rows.length} dari {checks.total}</span>
+          <button type="button" onClick={showMore} disabled={loading} className="btn">{loading ? "Memuat..." : `Tampilkan ${Math.min(20, checks.total - checks.rows.length)} lagi`}</button>
         </div>
       )}
     </section>

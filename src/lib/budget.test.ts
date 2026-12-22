@@ -8,6 +8,9 @@ assert.equal(roundUp(190), 190);
 assert.equal(roundUp(201), 225);
 assert.equal(roundUp(1001), 1050);
 assert.equal(step(950), 25);
+assert.equal(roundUp(1_234_000, 1000), 1_250_000); // rupiah steps are Rp10.000, Rp25.000 and Rp50.000
+assert.equal(roundUp(42_100, 1000), 50_000);
+assert.equal(wellOff(500_000, 515_000, 1000), false);
 
 assert.deepEqual(month(new Date("2026-10-22T12:00:00Z")), { day: 22, days: 31, left: 10, pace: 22 / 31 });
 assert.equal(month(new Date("2026-02-28T00:00:00Z")).left, 1);

@@ -15,7 +15,7 @@ export function DonateLink({ className = "" }: { className?: string }) {
   return (
     <a href={DONATE_URL} target="_blank" rel="noopener noreferrer" className={className}>
       <Heart size={18} strokeWidth={1.6} className="shrink-0" />
-      <span className="flex-1 text-left">Support broke</span>
+      <span className="flex-1 text-left">Dukung broke</span>
     </a>
   );
 }
@@ -38,7 +38,7 @@ export function DonatePrompt() {
   }, []);
   if (!open) return null;
   return (
-    <Modal label="Support broke" onClose={() => setOpen(false)}>
+    <Modal label="Dukung broke" onClose={() => setOpen(false)}>
       <div className="space-y-4">
         <Heart size={22} strokeWidth={1.6} className="text-muted" />
         <div className="space-y-1.5">

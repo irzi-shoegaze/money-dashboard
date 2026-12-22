@@ -8,7 +8,7 @@ import { TxnRow } from "@/components/TxnRow";
 import { pairTransfers } from "@/lib/transfers";
 import { countryOf } from "@/lib/countries";
 import { accountName, allTags, categories, getUser, today, TXN_SELECT, withAccountNames, type Txn } from "@/lib/data";
-import { money, plural, ymd } from "@/lib/format";
+import { money, ymd } from "@/lib/format";
 import { fetchChecks } from "@/lib/unsure";
 
 type Search = { q?: string; category?: string; account?: string; range?: string; from?: string; to?: string; tag?: string; limit?: string };
@@ -65,7 +65,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
 
   if (!count && !q && !category && !account && !range && !from && !to && !tag)
     return (
-      <EmptyBank title="No transactions yet" body="Link a bank and every purchase shows up here, cleaned up and categorised.">
+      <EmptyBank title="Belum ada transaksi" body="Catat sendiri atau impor mutasi rekening. Semuanya muncul di sini, lengkap dengan kategorinya.">
         <AddTransaction accounts={own} cats={cats} allTags={tags} />
         <ImportStatement link accounts={ownManual} locale={country.locale} currency={country.currency} />
       </EmptyBank>
@@ -76,18 +76,18 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
       {checks.total > 0 && <CategoryCheck initial={checks as Checks} cats={cats} closed />}
       <Filters
         today={ymd(now)}
-        categories={cats.map((c) => ({ id: c.id, label: c.label, icon: c.icon, color: c.color }))}
+        categories={cats.filter((c) => !c.hidden || c.id === category).map((c) => ({ id: c.id, label: c.label, icon: c.icon, color: c.color }))}
         accounts={(accounts ?? []).map((a) => ({ id: a.id, label: `${accountName(a)}${a.mask ? ` ··${a.mask}` : ""}${a.owner_label ? ` (${a.owner_label})` : ""}` }))}
         tags={tags}
       />
 
       <div className="flex flex-wrap justify-between gap-2 px-1 text-sm text-muted">
-        <span>{plural(count ?? 0, "transaction")}{count && count > txns.length ? `, showing ${txns.length}` : ""}</span>
+        <span>{count ?? 0} transaksi{count && count > txns.length ? `, tampil ${txns.length}` : ""}</span>
         <span className="flex items-center gap-4">
-          {!!txns.length && <span className="tabular" title="Your own accounts, without transfers and hidden transactions">{shared ? "Yours: " : ""}{money(out)} out · <span className="text-good">{money(inn)} in</span></span>}
+          {!!txns.length && <span className="tabular" title="Akunmu sendiri, tanpa transfer dan transaksi yang disembunyikan">{shared ? "Milikmu: " : ""}{money(out)} keluar · <span className="text-good">{money(inn)} masuk</span></span>}
           <AddTransaction accounts={own} cats={cats} allTags={tags} />
           <ImportStatement link accounts={ownManual} locale={country.locale} currency={country.currency} />
-          <Link href="/transactions/rules" className="text-ink underline underline-offset-2 hover:opacity-70">Rules</Link>
+          <Link href="/transactions/rules" className="text-ink underline underline-offset-2 hover:opacity-70">Aturan</Link>
         </span>
       </div>
 
@@ -95,11 +95,11 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
         <table className="w-full text-[15px]">
           <thead className="sticky top-0 bg-surface z-10">
             <tr className="text-left text-xs text-muted border-b border-line">
-              <th className="pl-4 @2xl:pl-6 pr-2 py-4 font-medium w-16">Date</th>
-              <th className="px-2 py-4 font-medium">Name</th>
-              <th className="px-2 py-4 font-medium hidden @2xl:table-cell">Category</th>
-              <th className="px-2 py-4 font-medium hidden @2xl:table-cell">Actions</th>
-              <th className="pl-2 pr-4 @2xl:pr-6 py-4 font-medium text-right">Amount</th>
+              <th className="pl-4 @2xl:pl-6 pr-2 py-4 font-medium w-16">Tanggal</th>
+              <th className="px-2 py-4 font-medium">Nama</th>
+              <th className="px-2 py-4 font-medium hidden @2xl:table-cell">Kategori</th>
+              <th className="px-2 py-4 font-medium hidden @2xl:table-cell">Aksi</th>
+              <th className="pl-2 pr-4 @2xl:pr-6 py-4 font-medium text-right">Jumlah</th>
             </tr>
           </thead>
           <tbody>
@@ -108,13 +108,13 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
         </table>
         {!txns.length && (
           <div className="p-10 text-center space-y-1">
-            <div className="font-medium">No transactions match</div>
-            <p className="text-sm text-muted">Try a different search or clear the filters.</p>
+            <div className="font-medium">Tidak ada yang cocok</div>
+            <p className="text-sm text-muted">Coba kata kunci lain atau hapus filternya.</p>
           </div>
         )}
         {!!count && count > txns.length && limit < MAX && (
           <div className="p-4 border-t border-line text-center">
-            <Link href={`/transactions?${more}`} scroll={false} className="btn">Show {Math.min(PAGE, count - txns.length)} more</Link>
+            <Link href={`/transactions?${more}`} scroll={false} className="btn">Tampilkan {Math.min(PAGE, count - txns.length)} lagi</Link>
           </div>
         )}
       </div>

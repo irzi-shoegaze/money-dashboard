@@ -14,8 +14,10 @@ assert.equal(unsureReason(row({ category: cat("OTHER", "Other", "spend") })), "n
 assert.equal(unsureReason(row({ plaid_confidence: "LOW" })), "low");
 assert.equal(unsureReason(row({ amount: -522 })), "money-in", "money in on a spend category");
 assert.equal(unsureReason(row({ amount: -522, category: cat("INCOME", "Income", "income") })), null, "pay on Income is fine");
-assert.equal(unsureReason(row({ amount: 2500, category: cat("TRANSFER_OUT", "Transfers out", "transfer") })), "transfer");
-assert.equal(unsureReason(row({ amount: 100, category: cat("TRANSFER_OUT", "Transfers out", "transfer") })), null, "a small transfer is fine");
+assert.equal(unsureReason(row({ amount: 2_500_000, category: cat("TRANSFER_OUT", "Transfers out", "transfer") })), "transfer");
+assert.equal(unsureReason(row({ amount: 100_000, category: cat("TRANSFER_OUT", "Transfers out", "transfer") })), null, "a small transfer is fine");
+assert.equal(unsureReason(row({ amount: 2500, currency: "USD", category: cat("TRANSFER_OUT", "Transfers out", "transfer") })), "transfer", "the size of large follows the currency");
+assert.equal(unsureReason(row({ amount: 2_500_000, category: cat("SAVINGS", "Tabungan", "transfer") })), null, "money put into savings is on purpose");
 assert.equal(unsureReason(row({ merchant_name: null, name: "CHECK 3341" })), "unknown");
 assert.equal(unsureReason(row({ merchant_name: null, name: "Interest charged", category: cat("BANK_FEES", "Fees", "spend") })), null, "bankEvent places interest");
 assert.equal(unsureReason(row({ merchant_name: null, name: "Cash", manual: true })), null, "typed by hand: the user named it");

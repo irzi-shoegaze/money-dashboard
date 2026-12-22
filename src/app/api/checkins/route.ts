@@ -28,7 +28,7 @@ const SINCE = 5 * 864e5; // "since last week" compares with the latest review at
 
 // The AI only rewords "what changed". Tips, on track and the next move are shown from code, so their numbers can't drift.
 const SYSTEM = `You are broke AI, the money assistant inside broke. Reword what changed in the user's week, from the facts given.
-Use only those facts, their exact dollar figures and names. Never add a number, a tip or advice: tips are shown separately.
+Use only those facts, their exact money figures and names. Keep the language the facts are written in. Never add a number, a tip or advice: tips are shown separately.
 Write 2 to 4 lines, each starting with "- ". Plain short sentences. No headings, no bold, no em dashes. Lead with low cash or spending well above a usual week when the facts list them.`;
 
 // One generation per user at a time: a second request waits for the first. Memory only (one local server).
@@ -104,7 +104,8 @@ async function generate(supabase: Sb, user: User, replace: string | null) {
     spendableIn: `${words.available ? "available " : ""}in ${words.where}`,
     income: typical?.income ?? null,
     usualSpend: typical?.spend ?? null,
-    budgets: ((budgets ?? []) as unknown as { amount: number; category: { label: string } | null }[]).map((b) => ({ category: b.category?.label ?? "Other", amount: Number(b.amount) })),
+    budgets: ((budgets ?? []) as unknown as { amount: number; category: { label: string } | null }[]).map((b) => ({ category: b.category?.label ?? "Lainnya", amount: Number(b.amount) })),
+    unit: fmt.unit,
     prev: (prev?.facts as CheckinFacts | undefined) ?? null,
     move: pick ? { title: pick.title, line: whyLine(pick.title, pick.why), done: pick === justDone, by: pick.deadline ?? addDays(today, 7) } : null,
     today,
@@ -119,7 +120,7 @@ async function generate(supabase: Sb, user: User, replace: string | null) {
     const names = levelOf(user, provider.id) === "summary" ? await namesFor(supabase, userId) : null;
     // Summary level: placeholder names, rounded amounts, months not days. Full detail is the local model only (gate.ts).
     const lines = changeLines(facts, names
-      ? { $: (n) => `about $${roundMoney(n).toLocaleString("en-US")}`, name: (k, n) => (k === "sub" ? ph(names, "Subscription", n) : who(names, "Merchant", n)), day: (d) => `in ${month(d)}` }
+      ? { $: (n) => `sekitar ${fmt.money0(roundMoney(n))}`, name: (k, n) => (k === "sub" ? ph(names, "Subscription", n) : who(names, "Merchant", n)), day: (d) => month(d) ?? d.slice(0, 7) }
       : { $: fmt.money, day: (d) => new Date(d + "T00:00:00Z").toLocaleDateString(fmt.locale, { month: "short", day: "numeric", timeZone: "UTC" }) });
     const messages = [{ role: "user" as const, content: `Today is ${today}. This week's facts:\n${lines.map((l) => `- ${l}`).join("\n")}` }];
     if (provider.helper) await runViaHelper({ userId, provider: provider.id, model: provider.use, system: SYSTEM, tools: makeTools(supabase, undefined, userId), messages, emit });

@@ -2,13 +2,13 @@ import "server-only";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { dayIn, fmtFor, setFmtScope, US_FMT, type Fmt } from "@/lib/format";
+import { dayIn, fmtFor, moneyUnit, setFmtScope, DEFAULT_FMT, type Fmt } from "@/lib/format";
 import { ensureRates } from "@/lib/fx";
 import { typicalMonth } from "@/lib/insights";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient } from "@/utils/supabase/server";
 
-export type Category = { id: string; key: string; label: string; icon: string; color: string; kind: "spend" | "income" | "transfer" };
+export type Category = { id: string; key: string; label: string; icon: string; color: string; kind: "spend" | "income" | "transfer"; hidden?: boolean };
 export type Txn = {
   id: string;
   date: string;
@@ -48,7 +48,7 @@ export const isSpend = (t: Txn) => !t.ignored && t.account?.included !== false &
 export const isIncome = (t: Txn) => !t.ignored && t.account?.included !== false && kindOf(t) === "income";
 
 // money() and friends on the server read the signed-in user's currency and locale from this per-request box.
-const fmtBox = cache((): { f: Fmt } => ({ f: US_FMT }));
+const fmtBox = cache((): { f: Fmt } => ({ f: DEFAULT_FMT }));
 setFmtScope(() => fmtBox().f);
 
 // Once per request. Pages read the user from the signed token: getClaims verifies it against the project's keys
@@ -112,7 +112,7 @@ export async function typicalMonthly(supabase: SupabaseClient, userId: string, t
     moneyByMonth(supabase, new Date(Date.UTC(y, m - 4, 1)).toISOString().slice(0, 10)),
     supabase.from("transactions").select("date").eq("user_id", userId).order("date").limit(1),
   ]);
-  return typicalMonth(rows, today, (data?.[0]?.date as string | undefined) ?? null);
+  return typicalMonth(rows, today, (data?.[0]?.date as string | undefined) ?? null, moneyUnit());
 }
 // Loan payments per "YYYY-MM": car, student, mortgage and so on. They're transfers in the spending totals (migration 0022),
 // but the money still leaves, so anything saying what's left over must count them. Only the row leaving a bank account:
@@ -145,7 +145,7 @@ export const sumOf = <T>(xs: T[], f: (x: T) => number) => xs.reduce((s, x) => s 
 
 export async function categories() {
   const { supabase } = await getUser();
-  const { data } = await supabase.from("categories").select("id, key, label, icon, color, kind").order("label");
+  const { data } = await supabase.from("categories").select("id, key, label, icon, color, kind, hidden").order("label");
   return (data ?? []) as Category[];
 }
 

@@ -18,12 +18,13 @@ export const modeOf = (meta: Record<string, unknown> | null | undefined): AiMode
   meta?.ai_mode === "off" || meta?.ai_mode === "local" ? meta.ai_mode : "summary";
 export const levelFor = (mode: AiMode, provider: string): Level => (mode === "off" ? "off" : mode === "local" && provider === "local" ? "full" : "summary");
 
-// Rounding rule: under 100 to the nearest 5, 100 to 1,000 to the nearest 10, above 1,000 to the nearest 100.
+// Rounding rule: under 100 to the nearest 5, 100 to 1,000 to the nearest 10, above 1,000 to the nearest 100, and from
+// 10,000 up to 2 significant digits. Without the last step a rupiah amount (7,543,210) would go out nearly exact.
 // Never rounds a real charge down to zero.
 export function roundMoney(n: number) {
   const a = Math.abs(n);
   if (!Number.isFinite(n) || a === 0) return 0;
-  const step = a < 100 ? 5 : a < 1000 ? 10 : 100;
+  const step = a < 100 ? 5 : a < 1000 ? 10 : a < 10_000 ? 100 : 10 ** (Math.floor(Math.log10(a)) - 1);
   return Math.round(n / step) * step || Math.sign(n) * step;
 }
 export const month = (d: string | null | undefined) => (d ? d.slice(0, 7) : null);
@@ -74,6 +75,7 @@ export const who = (names: Names, kind: Kind, name: string, category?: string | 
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const AMOUNT = /([$£€])\s?(\d[\d,]*(?:\.\d+)?)/g;
+const RUPIAH = /\bRp\.?\s?(\d[\d.]*)(?:,\d+)?/gi; // Indonesian grouping: dots for thousands
 
 /** Real names (3+ letters) to placeholders, longest first. For text going to a model. */
 export function mask(text: string, names: Names) {
@@ -85,7 +87,8 @@ export function mask(text: string, names: Names) {
 // Links first, so a name inside a URL ("netflix.com") stays part of the real link instead of becoming "⟨S1⟩.com".
 // A URL never takes the full stop that ends its sentence.
 export const scrubText = (text: string, names: Names) =>
-  mask(text.replace(/https?:\/\/[^\s)"'<>]*[^\s)"'<>.,;:!?]/g, (u) => ph(names, "Link", u)), names).replace(AMOUNT, (_, c: string, n: string) => `about ${c}${roundMoney(Number(n.replace(/,/g, ""))).toLocaleString("en-US")}`);
+  mask(text.replace(/https?:\/\/[^\s)"'<>]*[^\s)"'<>.,;:!?]/g, (u) => ph(names, "Link", u)), names).replace(AMOUNT, (_, c: string, n: string) => `about ${c}${roundMoney(Number(n.replace(/,/g, ""))).toLocaleString("en-US")}`)
+    .replace(RUPIAH, (_, n: string) => `about Rp${roundMoney(Number(n.replace(/\D/g, ""))).toLocaleString("id-ID")}`);
 
 // A token, or several in one bracket ("⟨S1, S3⟩", "⟨S1 and 3⟩"). ASCII "<S1>" too, but only when the token is known.
 const TOKEN = /([⟨<])\s*([MSIAHLG]\s*\d+(?:\s*(?:,|&|\band\b|\bor\b)\s*(?:[MSIAHLG]\s*)?\d+)*)\s*([⟩>])/g;

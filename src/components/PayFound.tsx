@@ -7,6 +7,8 @@ import { emptyRule, saveRule } from "@/components/RuleForm";
 import type { PayGuess } from "@/lib/pay";
 import { createClient, updateMeta } from "@/utils/supabase/client";
 
+const EVERY = { week: "minggu", "2 weeks": "2 minggu", month: "bulan" } as const;
+
 // "Is this your pay?": regular money coming in that the bank filed as something else. Yes saves a rule that files it
 // (and every past one) as Income, so the plan, budgets and leftover money count it. No never asks about that name again.
 export function PayFound({ pay, filedAs, incomeId, notPay }: { pay: PayGuess; filedAs: string; incomeId: string; notPay: string[] }) {
@@ -31,12 +33,12 @@ export function PayFound({ pay, filedAs, incomeId, notPay }: { pay: PayGuess; fi
   return (
     <section className="card p-5 space-y-3">
       <div className="space-y-1">
-        <p className="font-medium">Is {money0(pay.typical)} every {pay.every} from {pay.name} your pay?</p>
-        <p className="text-sm text-muted">Your bank filed it as {filedAs}, so broke can&apos;t count it as money coming in. That changes your plan, budgets and what&apos;s left over.</p>
+        <p className="font-medium">Apakah {money0(pay.typical)} tiap {EVERY[pay.every]} dari {pay.name} itu gajimu?</p>
+        <p className="text-sm text-muted">Sekarang tercatat sebagai {filedAs}, jadi belum dihitung sebagai pemasukan.</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className="btn-primary" disabled={state === "busy"} onClick={yes}>Yes, it&apos;s my pay</button>
-        <button className="btn" disabled={state === "busy"} onClick={no}>No</button>
+        <button className="btn-primary" disabled={state === "busy"} onClick={yes}>Ya, itu gajiku</button>
+        <button className="btn" disabled={state === "busy"} onClick={no}>Bukan</button>
       </div>
       {err && <p className="text-sm text-bad">{err}</p>}
     </section>

@@ -14,7 +14,7 @@ import { modeOf } from "@/lib/privacy";
 import { updateReady } from "@/lib/updates";
 import { createClient } from "@/utils/supabase/server";
 
-// Accounts made before country support are treated as US (countryOf default) and get a dashboard nudge instead.
+// Accounts made before country support use the default country (countryOf) and get a dashboard nudge instead.
 const FIRST_RUN_SINCE = "2026-10-22";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -45,13 +45,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex-1 md:flex-none flex items-center justify-between px-2">
           <Logo />
           {/* Settings lives on the gear, on the phone too (the phone bar has no room for it). */}
-          <Link href="/settings" prefetch aria-label="Settings" className="text-muted hover:text-ink"><Settings size={18} strokeWidth={1.6} /></Link>
+          <Link href="/settings" prefetch aria-label="Pengaturan" className="text-muted hover:text-ink"><Settings size={18} strokeWidth={1.6} /></Link>
         </div>
         <Nav />
         <div className="hidden md:block mt-auto px-3 space-y-3">
-          {update && <Link href="/settings#improve" className="block text-sm underline underline-offset-4">A new version of broke is ready</Link>}
+          {update && <Link href="/settings#improve" className="block text-sm underline underline-offset-4">Ada versi baru broke</Link>}
           <ThemeToggle />
-          <p className="text-[11px] text-muted leading-relaxed">broke is a personal project. Bank data comes from Plaid.</p>
+          <p className="text-[11px] text-muted leading-relaxed">broke adalah proyek pribadi. Datamu tersimpan di database milikmu sendiri.</p>
         </div>
       </aside>
       <div className="flex-1 min-w-0 md:py-3 md:pr-3">

@@ -52,9 +52,10 @@ const same = (a: string, b: string) => a.toLowerCase().includes(b.toLowerCase())
 // Rows dated after today (Plaid dates in UTC) count as this week and this month, like every page.
 export function checkinFacts(o: {
   txns: CheckinTxn[]; streams: CheckinStream[]; cash: number | null; available?: number | null; spendable?: number | null; spendableIn?: string; income?: number | null; today: string;
-  usualSpend?: number | null; budgets?: { category: string; amount: number }[]; prev?: CheckinFacts | null; move?: CheckinFacts["move"];
+  usualSpend?: number | null; budgets?: { category: string; amount: number }[]; prev?: CheckinFacts | null; move?: CheckinFacts["move"]; unit?: number;
 }): CheckinFacts {
   const weekAgo = shift(o.today, -7);
+  const unit = o.unit ?? 1; // what $1 of a threshold is worth in the home currency (moneyUnit in format.ts)
   const unusual: CheckinFacts["unusual"] = [];
   for (const t of o.txns.filter((t) => t.date > weekAgo)) {
     const before = o.txns.filter((p) => p.date < t.date);
@@ -62,10 +63,10 @@ export function checkinFacts(o: {
     const byCategory = t.category ? before.filter((p) => p.category === t.category).map((p) => p.amount) : [];
     if (byMerchant.length >= 3) {
       const usual = median(byMerchant);
-      if (t.amount >= 2 * usual && t.amount - usual >= 25) unusual.push({ date: t.date, merchant: t.merchant, amount: t.amount, usual: r2(usual), vs: "merchant" });
+      if (t.amount >= 2 * usual && t.amount - usual >= 25 * unit) unusual.push({ date: t.date, merchant: t.merchant, amount: t.amount, usual: r2(usual), vs: "merchant" });
     } else if (byCategory.length >= 5) {
       const usual = median(byCategory);
-      if (t.amount >= 3 * usual && t.amount >= 100) unusual.push({ date: t.date, merchant: t.merchant, amount: t.amount, usual: r2(usual), vs: "category" });
+      if (t.amount >= 3 * usual && t.amount >= 100 * unit) unusual.push({ date: t.date, merchant: t.merchant, amount: t.amount, usual: r2(usual), vs: "category" });
     }
   }
   unusual.sort((a, b) => b.amount - b.usual - (a.amount - a.usual));
@@ -81,7 +82,7 @@ export function checkinFacts(o: {
     }
 
   const priceUps = bills
-    .filter((s) => s.last_amount != null && s.last_amount > s.average_amount * 1.05 && s.last_amount - s.average_amount >= 1)
+    .filter((s) => s.last_amount != null && s.last_amount > s.average_amount * 1.05 && s.last_amount - s.average_amount >= unit)
     .map((s) => ({ merchant: s.merchant_name, usual: r2(s.average_amount), last: s.last_amount! }));
 
   const upcoming = bills
@@ -97,7 +98,7 @@ export function checkinFacts(o: {
   for (const t of month) byCat.set(t.category ?? "Other", (byCat.get(t.category ?? "Other") ?? 0) + t.amount);
   const bigCategories = [...byCat]
     .map(([category, amount]) => ({ category, amount: r2(amount), share: monthSpend ? amount / monthSpend : 0 }))
-    .filter((c) => c.share >= 0.1 && c.amount >= 100)
+    .filter((c) => c.share >= 0.1 && c.amount >= 100 * unit)
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 3);
   // Low cash: what you can spend (Safe to spend's cash, else checking available, else its balance) is under $100 or under the bills due in 10 days.
@@ -107,7 +108,7 @@ export function checkinFacts(o: {
   return {
     unusual: unusual.slice(0, 5), newSubs, priceUps, upcoming, upcomingTotal, cash: o.cash,
     available: o.available ?? null, weekSpend, monthSpend, income: o.income ?? null, bigCategories,
-    lowCash: spendable != null && spendable < Math.max(100, upcomingTotal),
+    lowCash: spendable != null && spendable < Math.max(100 * unit, upcomingTotal),
     ...(o.spendable != null ? { spendable: o.spendable, spendableIn: o.spendableIn ?? "in checking and savings" } : {}),
     ...review,
   };
@@ -162,9 +163,8 @@ const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" 
 
 // The same cash as Safe to spend, named the same way ("available in checking and savings"). Older check-ins: checking.
 const lowCashLine = (f: CheckinFacts, $: (n: number) => string) => {
-  const bills = f.upcomingTotal ? `, with ${$(f.upcomingTotal)} of bills due in the next 10 days` : "";
-  if (f.spendable != null) return `Low cash: ${$(f.spendable)} ${f.spendableIn ?? "in checking and savings"}${bills}.`;
-  return `Low cash: ${$(f.available ?? f.cash ?? 0)}${f.available != null ? " available" : ""} in checking${bills}.`;
+  const bills = f.upcomingTotal ? `, padahal ada tagihan ${$(f.upcomingTotal)} dalam 10 hari ke depan` : "";
+  return `Uang yang bisa dipakai tinggal ${$(f.spendable ?? f.available ?? f.cash ?? 0)}${bills}.`;
 };
 
 /** The spending, income and cash flags as lines. Category names and totals only, no merchants: safe for every AI level.
@@ -197,20 +197,22 @@ export function factLines(f: CheckinFacts, $: (n: number) => string = (n) => usd
 }
 
 type Words = { $: (n: number) => string; name?: (kind: "merchant" | "sub", n: string) => string; day?: (iso: string) => string };
+const idDay = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("id-ID", { month: "short", day: "numeric", timeZone: "UTC" });
 const usDay = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const FREQ: Record<string, string> = { WEEKLY: "a week", BIWEEKLY: "every 2 weeks", SEMI_MONTHLY: "twice a month", MONTHLY: "a month", ANNUALLY: "a year" };
+const TIAP: Record<string, string> = { WEEKLY: "tiap minggu", BIWEEKLY: "tiap 2 minggu", SEMI_MONTHLY: "2 kali sebulan", MONTHLY: "tiap bulan", QUARTERLY: "tiap 3 bulan", ANNUALLY: "tiap tahun" };
 
 /** What changed this week: spending against a usual week, odd charges, new, stopped and pricier subscriptions, checking.
  * The only part the AI may reword. Summary level passes placeholder names, rounded $ and month-only days. */
 export function changeLines(f: CheckinFacts, w: Words): string[] {
-  const { $ } = w, name = w.name ?? ((_: string, n: string) => n), day = w.day ?? usDay;
+  const { $ } = w, name = w.name ?? ((_: string, n: string) => n), day = w.day ?? idDay;
   const out: string[] = [];
-  if (f.weekSpend != null) out.push(`You spent ${$(f.weekSpend)} in the last 7 days${f.usualWeek ? `. A usual week is about ${$(f.usualWeek)}` : ""}.`);
-  for (const u of f.unusual.slice(0, 3)) out.push(`${name("merchant", u.merchant)} charged ${$(u.amount)} this week. ${u.vs === "merchant" ? "Usually" : "Usual for that category:"} ${$(u.usual)}.`);
-  for (const n of f.newSubs) out.push(`New recurring charge: ${name("sub", n.merchant)}, ${$(n.amount)} ${FREQ[n.frequency] ?? "each time"}, first seen ${day(n.since)}.`);
-  for (const n of f.stoppedSubs ?? []) out.push(`${name("sub", n)} no longer shows as a recurring charge.`);
-  for (const p of f.priceUps) out.push(`${name("sub", p.merchant)} went up: last charge ${$(p.last)}, usually ${$(p.usual)}.`);
-  if (f.cashChange != null && Math.round(f.cashChange) !== 0) out.push(`Checking is ${f.cashChange > 0 ? "up" : "down"} ${$(Math.abs(f.cashChange))} since last week's review${f.cash != null ? `, at ${$(f.cash)}` : ""}.`);
+  if (f.weekSpend != null) out.push(`Keluar ${$(f.weekSpend)} dalam 7 hari terakhir${f.usualWeek ? `. Biasanya sekitar ${$(f.usualWeek)} seminggu` : ""}.`);
+  for (const u of f.unusual.slice(0, 3)) out.push(`${name("merchant", u.merchant)} ${$(u.amount)} minggu ini. ${u.vs === "merchant" ? "Biasanya" : "Biasanya di kategori itu"} ${$(u.usual)}.`);
+  for (const n of f.newSubs) out.push(`Tagihan rutin baru: ${name("sub", n.merchant)}, ${$(n.amount)} ${TIAP[n.frequency] ?? "tiap kali"}, mulai ${day(n.since)}.`);
+  for (const n of f.stoppedSubs ?? []) out.push(`${name("sub", n)} tidak lagi muncul sebagai tagihan rutin.`);
+  for (const p of f.priceUps) out.push(`${name("sub", p.merchant)} naik: terakhir ${$(p.last)}, biasanya ${$(p.usual)}.`);
+  if (f.cashChange != null && Math.round(f.cashChange) !== 0) out.push(`Saldo ${f.cashChange > 0 ? "naik" : "turun"} ${$(Math.abs(f.cashChange))} sejak minggu lalu${f.cash != null ? `, sekarang ${$(f.cash)}` : ""}.`);
   if (f.lowCash) out.push(lowCashLine(f, $));
   return out;
 }
@@ -219,10 +221,10 @@ export function changeLines(f: CheckinFacts, w: Words): string[] {
 export function trackLines(f: CheckinFacts, $: (n: number) => string): string[] {
   const out: string[] = [];
   const l = f.left;
-  if (l) out.push(l.left < 0 ? `At your usual pace, ${$(-l.left)} more goes out than comes in this month.` : `About ${$(l.left)} left this month at your usual pace.`);
-  else out.push("No regular income found yet, so there's no monthly total to check against.");
+  if (l) out.push(l.left < 0 ? `Dengan laju biasanya, bulan ini keluar ${$(-l.left)} lebih banyak dari yang masuk.` : `Dengan laju biasanya, sisa bulan ini sekitar ${$(l.left)}.`);
+  else out.push("Belum ada pemasukan rutin yang tercatat, jadi sisa bulan ini belum bisa dihitung.");
   const over = (f.budgets ?? []).filter((b) => b.spent > b.budget);
-  if (f.budgets?.length) out.push(over.length ? `${f.budgets.length - over.length} of ${f.budgets.length} budgets on track. Over: ${over.map((b) => `${b.category} ${$(b.spent)} of ${$(b.budget)}`).join(", ")}.` : `All ${f.budgets.length} budgets on track.`);
+  if (f.budgets?.length) out.push(over.length ? `${f.budgets.length - over.length} dari ${f.budgets.length} budget aman. Lewat: ${over.map((b) => `${b.category} ${$(b.spent)} dari ${$(b.budget)}`).join(", ")}.` : `Semua ${f.budgets.length} budget aman.`);
   return out;
 }
 
@@ -245,7 +247,11 @@ export function checkText(c: Check, w: Words): string {
 }
 
 // Dollar figures in a text. A rewrite may round a figure it was given (5%), never bring a new one.
-const dollars = (s: string) => [...s.matchAll(/\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k\b)?/gi)].map((x) => Number(x[1].replace(/,/g, "")) * (x[2] ? 1000 : 1));
+const dollars = (s: string) => [
+  ...[...s.matchAll(/\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k\b)?/gi)].map((x) => Number(x[1].replace(/,/g, "")) * (x[2] ? 1000 : 1)),
+  // "Rp 1.500.000", "Rp1,5 juta", "Rp150 ribu"
+  ...[...s.matchAll(/\bRp\.?\s?(\d[\d.]*(?:,\d+)?)\s?(juta|jt|ribu|rb)?/gi)].map((x) => Number(x[1].replace(/\./g, "").replace(",", ".")) * (/^j/i.test(x[2] ?? "") ? 1e6 : x[2] ? 1000 : 1)),
+];
 export const sameDollars = (text: string, given: string[]) => {
   const known = dollars(given.join(" "));
   return dollars(text).every((n) => known.some((k) => Math.abs(n - k) <= Math.max(1, k * 0.05)));

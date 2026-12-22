@@ -1,6 +1,7 @@
 // "Is this right?" checks: which transactions broke is unsure about. Pure, relative imports only, so
 // `node src/lib/unsure.test.ts` runs it. CategoryCheck and the Transactions page share it.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { moneyUnit } from "./format.ts";
 import { bankEvent } from "./privacy.ts";
 
 export type CheckRow = {
@@ -12,7 +13,7 @@ export type Reason = "none" | "low" | "money-in" | "transfer" | "unknown";
 
 // The one select both clients run: own, not hidden, not pending, never answered (migration 0023), last 90 days.
 export const CHECK_COLS = "id, date, amount, name, merchant_name, custom_name, logo_url, currency, category_id, plaid_confidence, manual, category:categories(id, key, label, kind, icon, color)";
-// ponytail: one fixed size for "large" in every currency; scale it by the user's typical month if it flags too much or too little.
+// In dollars; moneyUnit scales it for the row's currency.
 export const LARGE_TRANSFER = 500;
 const LOW = new Set(["LOW", "UNKNOWN"]);
 
@@ -21,18 +22,18 @@ export function unsureReason(t: CheckRow): Reason | null {
   if (!t.category || t.category.key === "OTHER") return "none";
   if (t.plaid_confidence && LOW.has(t.plaid_confidence)) return "low";
   if (t.amount < 0 && t.category.kind === "spend") return "money-in";
-  if (t.category.kind === "transfer" && Math.abs(t.amount) >= LARGE_TRANSFER) return "transfer";
+  if (t.category.kind === "transfer" && t.category.key !== "SAVINGS" && Math.abs(t.amount) >= LARGE_TRANSFER * moneyUnit(t.currency)) return "transfer";
   // No merchant from the bank and not a bank event (interest, fee, payment): broke can't tell what it is.
   if (!t.manual && !t.merchant_name && !t.custom_name && !bankEvent(t.name, t.category.label)) return "unknown";
   return null;
 }
 
 export const REASON_TEXT: Record<Reason, string> = {
-  none: "No category yet",
-  low: "The bank wasn't sure of this category",
-  "money-in": "Money in, filed as spending",
-  transfer: "A large transfer",
-  unknown: "broke doesn't know this name",
+  none: "Belum ada kategori",
+  low: "Bank ragu dengan kategori ini",
+  "money-in": "Uang masuk, tapi tercatat pengeluaran",
+  transfer: "Transfer besar",
+  unknown: "broke belum kenal nama ini",
 };
 
 /** Up to n unsure rows, the biggest first, and how many questions there are in all (folded, so 128 "Monthly payment" rows count once). Rows with the same name

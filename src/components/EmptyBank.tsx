@@ -9,7 +9,7 @@ import { addChoices } from "@/lib/providers";
 
 // The one empty state for "no bank data yet": says what the page will show and gives the next step.
 // Users with only investment accounts get copy that fits what they have.
-export async function EmptyBank({ title = "Link an account to get started", body = "broke reads your transactions through Plaid, with bank-level encryption.", children }: { title?: string; body?: string; children?: React.ReactNode }) {
+export async function EmptyBank({ title = "Mulai catat uangmu", body = "Impor mutasi rekening, foto struk, atau ketik transaksi sendiri. Dashboard terisi dari situ.", children }: { title?: string; body?: string; children?: React.ReactNode }) {
   const { supabase, user } = await getUser();
   const { data } = await supabase.from("accounts").select("user_id, type");
   const own = (data ?? []).filter((a) => a.user_id === user?.id);
@@ -20,7 +20,7 @@ export async function EmptyBank({ title = "Link an account to get started", body
     <div className="card p-10 max-w-xl mx-auto mt-6 text-center space-y-5">
       <h2 className="text-2xl font-semibold">{title}</h2>
       <p className="text-sm text-muted">
-        {investOnly ? "Your linked accounts are investments. Spending and budgets come from a bank or card, or from transactions you add by hand." : body}
+        {investOnly ? "Akunmu baru investasi. Pengeluaran dan budget dihitung dari rekening, tunai, atau transaksi yang kamu catat." : body}
       </p>
       <div className="flex flex-col items-center gap-3">
         {choices.feeds.map((f) => <FeedConnect key={f} id={f} country={country.code} />)}
@@ -30,8 +30,8 @@ export async function EmptyBank({ title = "Link an account to get started", body
         {choices.sandbox && <TestModeNote />}
         {choices.demo && <DemoBankButton primary={!choices.bank && !choices.feeds.length} />}
         <ImportStatement accounts={[]} locale={country.locale} currency={country.currency} />
-        {children ?? (investOnly && <Link href="/transactions" className="text-sm underline underline-offset-2">Add a transaction by hand</Link>)}
-        <Link href="/accounts/add" className="text-sm text-muted underline underline-offset-2 hover:text-ink">More ways to add an account</Link>
+        {children ?? <Link href="/transactions" className="text-sm underline underline-offset-2">Catat transaksi</Link>}
+        <Link href="/accounts/add" className="text-sm text-muted underline underline-offset-2 hover:text-ink">Cara lain menambah akun</Link>
       </div>
     </div>
   );

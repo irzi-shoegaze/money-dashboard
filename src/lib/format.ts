@@ -1,11 +1,12 @@
 import { countryOf } from "./countries.ts";
 
 // How money and dates print: the user's home currency and their country's locale. Server pages get it per
-// request (setFmtScope in data.ts), client components from useMoney (components/Money.tsx). Default: US dollars.
+// request (setFmtScope in data.ts), client components from useMoney (components/Money.tsx). Default: rupiah.
 // tz: the user's time zone (tz cookie). Only timestamps use it; unset means the runtime's own zone (the browser's on the client).
 export type Fmt = { currency: string; locale: string; tz?: string };
 export const US_FMT: Fmt = { currency: "USD", locale: "en-US" };
-let scope = () => US_FMT;
+export const DEFAULT_FMT: Fmt = { currency: "IDR", locale: "id-ID" };
+let scope = () => DEFAULT_FMT;
 export const setFmtScope = (get: () => Fmt) => void (scope = get);
 export const homeCurrency = () => scope().currency;
 // Home currency: the profile's own pick (countries not listed), else the country's.
@@ -16,6 +17,7 @@ export const fmtFor = (p?: { country?: string; currency?: string } | null): Fmt 
 
 const cache = new Map<string, Intl.NumberFormat>();
 const nf = (f: Fmt, cur: string, digits?: number) => {
+  if (cur === "IDR") digits = 0; // nobody writes sen, but Intl prints "Rp 1.000,00"
   const key = `${f.locale}|${cur}|${digits}`;
   let x = cache.get(key);
   if (!x) cache.set(key, (x = new Intl.NumberFormat(f.locale, { style: "currency", currency: cur, ...(digits === 0 && { minimumFractionDigits: 0, maximumFractionDigits: 0 }) })));
@@ -26,6 +28,13 @@ const nf = (f: Fmt, cur: string, digits?: number) => {
 // "|| 0" turns -0 into 0, so a zero total never prints as -$0.00.
 export const money = (n: number | null | undefined, cur?: string | null, f = scope()) => nf(f, cur || f.currency).format(n || 0);
 export const money0 = (n: number | null | undefined, cur?: string | null, f = scope()) => nf(f, cur || f.currency, 0).format(Math.round(n || 0) || 0);
+
+// How much a "$1" threshold or rounding step is worth in a currency, so budgets step by Rp10.000 rather than Rp10.
+export const moneyUnit = (cur?: string | null) => ((cur || homeCurrency()) === "IDR" ? 1000 : 1);
+
+// A whole amount as it is typed ("1500000" -> "1.500.000"), and that text back as a number (NaN when empty).
+export const typed = (s: string, f = scope()) => { const d = s.replace(/\D/g, "").slice(0, 13); return d ? new Intl.NumberFormat(f.locale).format(Number(d)) : ""; };
+export const whole = (s: string) => { const d = s.replace(/\D/g, ""); return d ? Number(d) : NaN; };
 
 // Plaid sign: positive = money out. Shown as plain amount; money in gets a "+".
 export const signed = (amount: number, cur?: string | null, f = scope()) => (amount < 0 ? `+${money(-amount, cur, f)}` : money(amount, cur, f));
@@ -55,13 +64,15 @@ export const fmtWith = (f: Fmt) => ({
   monthLabel: (d: Date) => monthLabel(d, f),
   dayLabel: (iso: string) => dayLabel(iso, f),
   parseAmount: (s: string) => parseAmount(s, f),
+  typed: (s: string) => typed(s, f),
+  unit: moneyUnit(f.currency),
   symbol: nf(f, f.currency).formatToParts(0).find((p) => p.type === "currency")?.value ?? f.currency,
 });
 
 export const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 // The server runs in UTC; "today" and "this month" follow the user's clock (tz cookie, set by the browser).
-export const DEFAULT_TZ = "America/New_York";
+export const DEFAULT_TZ = "Asia/Jakarta";
 const tzOk = (tz: string) => { try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch { return false; } };
 const zone = (tz?: string | null) => (tz && tzOk(tz) ? tz : DEFAULT_TZ);
 export const todayIn = (tz?: string | null, at = new Date()) => at.toLocaleDateString("en-CA", { timeZone: zone(tz) }); // YYYY-MM-DD
@@ -78,15 +89,17 @@ export const FREQ_PER_MONTH: Record<string, number> = {
   BIWEEKLY: 26 / 12,
   SEMI_MONTHLY: 2,
   MONTHLY: 1,
+  QUARTERLY: 1 / 3,
   ANNUALLY: 1 / 12,
 };
 export const FREQ_LABEL: Record<string, string> = {
-  WEEKLY: "Weekly",
-  BIWEEKLY: "Every 2 weeks",
-  SEMI_MONTHLY: "Twice a month",
-  MONTHLY: "Monthly",
-  ANNUALLY: "Yearly",
-  UNKNOWN: "Irregular",
+  WEEKLY: "Mingguan",
+  BIWEEKLY: "Tiap 2 minggu",
+  SEMI_MONTHLY: "2 kali sebulan",
+  MONTHLY: "Bulanan",
+  QUARTERLY: "Tiap 3 bulan",
+  ANNUALLY: "Tahunan",
+  UNKNOWN: "Tidak tentu",
 };
 
 // Raw bank descriptions ("PURCHASE AUTHORIZED ON 05/27 ROYAL FARMS 100 ... CARD 44") -> "Royal Farms".

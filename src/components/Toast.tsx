@@ -57,7 +57,7 @@ export function Toaster() {
           )}
           {t.undo ? (
             <button type="button" onClick={() => done(t, t.undo!)} className="rounded-full px-3 py-1 font-medium text-[#b9c6f8] hover:bg-white/10">
-              Undo
+              Urungkan
             </button>
           ) : (
             <span className="w-2" />

@@ -14,4 +14,13 @@ for (const m of ["2026-09", "2026-10"]) {
   assert.equal(Math.round(out * 100), 0, `${m}: the card payment leaves checking and lands on the card`);
 }
 assert.ok(a.streams.every((s) => s.next > s.last), "each bill's next date comes after its last");
+
+// Indonesia: rupiah amounts, pay once a month, and nothing about loans or instalments.
+import { demoBankId } from "./demo-id.ts";
+const c = demoBankId("2026-11-09");
+assert.deepEqual(c, demoBankId("2026-11-09"));
+assert.ok(c.txns.every((t) => t.date >= "2026-08-06" && t.date <= "2026-11-09"));
+const gaji = c.txns.filter((t) => t.category === "INCOME");
+assert.ok(gaji.length >= 3 && gaji.every((t) => t.amount <= -7_000_000 && t.amount >= -8_000_000));
+assert.ok(!c.txns.some((t) => /LOAN|CREDIT/.test(t.category)));
 console.log("demo: ok");

@@ -14,9 +14,11 @@ type Bar = { key: string; label: string; v: number; income: number; href: string
 
 // Six months of what came in beside what went out. Bars grow in; hovering one lifts it and dims the rest; clicking opens that month.
 export function MonthBars({ bars }: { bars: Bar[] }) {
-  const { money, money0 } = useMoney();
+  const { money, money0, currency, locale } = useMoney();
   const root = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<string | null>(null);
+  // "7,5 jt": a full rupiah amount doesn't fit over a bar.
+  const short = (n: number) => (currency === "IDR" ? new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(n) : money0(n));
   const max = Math.max(1, ...bars.map((b) => Math.max(b.v, b.income)));
 
   useGSAP(
@@ -44,10 +46,10 @@ export function MonthBars({ bars }: { bars: Bar[] }) {
   return (
     <div ref={root} className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="card-title">Income vs expenses</div>
+      <div className="card-title">Pemasukan vs pengeluaran</div>
       <div className="flex gap-4 text-xs text-muted">
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--good)" }} />Income</span>
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--chart)" }} />Expenses</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--good)" }} />Masuk</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--chart)" }} />Keluar</span>
       </div>
     </div>
     <div className={`flex items-end h-44 ${bars.length > 8 ? "gap-1 @lg:gap-2" : "gap-3 @lg:gap-6"}`} onPointerLeave={() => setHover(null)}>
@@ -61,10 +63,10 @@ export function MonthBars({ bars }: { bars: Bar[] }) {
             scroll={false}
             onPointerEnter={() => setHover(b.key)}
             onFocus={() => setHover(b.key)}
-            aria-label={`${b.label}: ${money(b.income)} in, ${money(b.v)} out`}
+            aria-label={`${b.label}: masuk ${money(b.income)}, keluar ${money(b.v)}`}
             className="group relative flex-1 flex flex-col items-center gap-2 h-full justify-end rounded-xl"
           >
-            <span data-val className={`text-[10px] @lg:text-[11px] tabular whitespace-nowrap transition-colors duration-150 ${b.income - b.v < 0 ? "text-bad" : lit ? "text-ink font-medium" : "text-muted"}`}>{b.v || b.income ? `${b.income - b.v < 0 ? "-" : "+"}${money0(Math.abs(b.income - b.v))}` : ""}</span>
+            <span data-val className={`text-[10px] @lg:text-[11px] tabular whitespace-nowrap transition-colors duration-150 ${b.income - b.v < 0 ? "text-bad" : lit ? "text-ink font-medium" : "text-muted"}`}>{b.v || b.income ? `${b.income - b.v < 0 ? "-" : "+"}${short(Math.abs(b.income - b.v))}` : ""}</span>
             <div className="w-full max-w-16 flex-1 flex items-end gap-0.5">
               <div
                 data-in
@@ -85,7 +87,7 @@ export function MonthBars({ bars }: { bars: Bar[] }) {
             <span className={`text-xs px-2 py-0.5 rounded-md transition-colors duration-150 ${b.active ? "bg-ink text-on-ink" : lit ? "bg-canvas text-ink" : "text-muted"}`}>{b.label}</span>
             {hover === b.key && (b.v > 0 || b.income > 0) && (
               <span className="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap bg-ink text-on-ink text-[11px] rounded-lg px-2.5 py-1 shadow-lg pointer-events-none z-10">
-                {money0(b.income)} in · {money0(b.v)} out
+                {money0(b.income)} masuk · {money0(b.v)} keluar
               </span>
             )}
           </Link>

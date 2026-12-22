@@ -61,8 +61,9 @@ export async function saveRule(d: Draft, applyPast: boolean): Promise<{ error?: 
   return { updated: ids.length };
 }
 
-export const categoryOptions = (cats: Category[]) =>
-  cats.map((c) => ({ value: c.id, label: c.label, icon: <CategoryIcon icon={c.icon} color={c.color} size={26} /> }));
+// Hidden built-in categories (migration 0032) are left out, except the one already chosen.
+export const categoryOptions = (cats: Category[], current?: string | null) =>
+  cats.filter((c) => !c.hidden || c.id === current).map((c) => ({ value: c.id, label: c.label, icon: <CategoryIcon icon={c.icon} color={c.color} size={26} /> }));
 
 // One option on the left pane: icon, label, checkbox. Checking it opens its inputs.
 function Option({ icon: Icon, label, on, set, children }: { icon: LucideIcon; label: string; on: boolean; set: (on: boolean) => void; children?: React.ReactNode }) {
@@ -203,7 +204,7 @@ export function RuleDialog({ initial, cats, allTags, onClose, onDone }: { initia
             <>
               <p className="text-sm text-muted pb-1">Then, choose what the rule does to these transactions.</p>
               <Option icon={Shapes} label="Change category" on={on.category} set={turn("category")}>
-                <Dropdown label="Category" value={d.category_id ?? ""} options={categoryOptions(cats)} onChange={(v) => setD({ ...d, category_id: v || null })} placeholder="Pick a category" searchable />
+                <Dropdown label="Category" value={d.category_id ?? ""} options={categoryOptions(cats, d.category_id)} onChange={(v) => setD({ ...d, category_id: v || null })} placeholder="Pick a category" searchable />
               </Option>
               <Option icon={Type} label="Rename" on={on.rename} set={turn("rename")}>
                 <input autoFocus value={d.rename ?? ""} onChange={(e) => setD({ ...d, rename: e.target.value })} placeholder="New name, e.g. Uber" aria-label="New name" className="select" />

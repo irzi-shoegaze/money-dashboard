@@ -51,35 +51,35 @@ export function Filters({ categories, accounts, tags = [], today }: { categories
     <div className={`card @2xl:!rounded-full !overflow-visible relative z-20 flex flex-wrap items-center gap-1 px-3 py-2 transition-opacity ${pending ? "opacity-70" : ""}`}>
       <label className="flex items-center gap-2 flex-1 min-w-48 px-3 rounded-full focus-within:ring-2 focus-within:ring-brand/60">
         <Search size={16} className="text-muted" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search merchants" aria-label="Search transactions" className="flex-1 outline-none focus-visible:outline-none text-sm bg-transparent py-1.5" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama toko atau orang" aria-label="Cari transaksi" className="flex-1 outline-none focus-visible:outline-none text-sm bg-transparent py-1.5" />
       </label>
       <Dropdown
-        label="Date range"
+        label="Rentang tanggal"
         value={custom ? "custom" : params.get("range") ?? ""}
         onChange={(v) => {
           setCustom(v === "custom");
           if (v !== "custom") dates("", "", v);
         }}
         options={[
-          { value: "", label: "All dates" },
-          { value: "30", label: "Last 30 days" },
-          { value: "90", label: "Last 90 days" },
-          { value: "365", label: "Last year" },
-          { value: "custom", label: "Custom dates" },
+          { value: "", label: "Semua tanggal" },
+          { value: "30", label: "30 hari terakhir" },
+          { value: "90", label: "90 hari terakhir" },
+          { value: "365", label: "Setahun terakhir" },
+          { value: "custom", label: "Pilih tanggal" },
         ]}
       />
       <Dropdown
-        label="Categories"
+        label="Kategori"
         searchable
         value={params.get("category") ?? ""}
         onChange={(v) => update("category", v)}
-        options={[{ value: "", label: "All categories" }, ...categories.map((c) => ({ value: c.id, label: c.label, icon: <CategoryIcon icon={c.icon} color={c.color} size={22} /> }))]}
+        options={[{ value: "", label: "Semua kategori" }, ...categories.map((c) => ({ value: c.id, label: c.label, icon: <CategoryIcon icon={c.icon} color={c.color} size={22} /> }))]}
       />
       <Dropdown
-        label="Accounts"
+        label="Akun"
         value={params.get("account") ?? ""}
         onChange={(v) => update("account", v)}
-        options={[{ value: "", label: "All accounts" }, ...accounts.map((a) => ({ value: a.id, label: a.label }))]}
+        options={[{ value: "", label: "Semua akun" }, ...accounts.map((a) => ({ value: a.id, label: a.label }))]}
       />
       {!!tags.length && (
         <Dropdown
@@ -87,7 +87,7 @@ export function Filters({ categories, accounts, tags = [], today }: { categories
           searchable
           value={params.get("tag") ?? ""}
           onChange={(v) => update("tag", v)}
-          options={[{ value: "", label: "All tags" }, ...tags.map((t) => ({ value: t, label: t }))]}
+          options={[{ value: "", label: "Semua tag" }, ...tags.map((t) => ({ value: t, label: t }))]}
         />
       )}
       {active && (
@@ -99,7 +99,7 @@ export function Filters({ categories, accounts, tags = [], today }: { categories
           }}
           className="filter flex items-center gap-1 text-muted"
         >
-          <X size={14} /> Clear
+          <X size={14} /> Hapus filter
         </button>
       )}
     </div>

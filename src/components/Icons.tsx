@@ -8,10 +8,13 @@ import { DotsThreeCircleIcon } from "@phosphor-icons/react/dist/ssr/DotsThreeCir
 import { FilmSlateIcon } from "@phosphor-icons/react/dist/ssr/FilmSlate";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/ssr/ForkKnife";
 import { HeartbeatIcon } from "@phosphor-icons/react/dist/ssr/Heartbeat";
+import { HandHeartIcon } from "@phosphor-icons/react/dist/ssr/HandHeart";
 import { HouseIcon } from "@phosphor-icons/react/dist/ssr/House";
 import { LightningIcon } from "@phosphor-icons/react/dist/ssr/Lightning";
 import { MoneyIcon } from "@phosphor-icons/react/dist/ssr/Money";
+import { PiggyBankIcon } from "@phosphor-icons/react/dist/ssr/PiggyBank";
 import { ReceiptIcon } from "@phosphor-icons/react/dist/ssr/Receipt";
+import { RepeatIcon } from "@phosphor-icons/react/dist/ssr/Repeat";
 import { ScalesIcon } from "@phosphor-icons/react/dist/ssr/Scales";
 import { ShoppingBagIcon } from "@phosphor-icons/react/dist/ssr/ShoppingBag";
 import { ShoppingCartIcon } from "@phosphor-icons/react/dist/ssr/ShoppingCart";
@@ -38,6 +41,9 @@ const CATEGORY_ICONS: Record<string, typeof MoneyIcon> = {
   transport: CarIcon,
   travel: AirplaneTiltIcon,
   bills: LightningIcon,
+  subscriptions: RepeatIcon,
+  family: HandHeartIcon,
+  savings: PiggyBankIcon,
   other: DotsThreeCircleIcon,
 };
 

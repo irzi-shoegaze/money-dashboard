@@ -12,13 +12,15 @@ assert.equal(guessCountry(["en-GB"], "Pacific/Honolulu"), "US");
 assert.equal(guessCountry(["en-GB"], "US/Pacific"), "US");
 assert.equal(guessCountry(["en-GB"], "America/Toronto"), "CA");
 assert.equal(guessCountry(["en-GB"], "America/Bogota"), "GB"); // unlisted zone: falls back to the language
-assert.equal(guessCountry(["zz-QQ"], "Mars/Base"), "US");
-assert.equal(guessCountry([]), "US");
-assert.equal(countryOf(undefined).code, "US"); // existing users without a country
+assert.equal(guessCountry(["zz-QQ"], "Mars/Base"), "ID");
+assert.equal(guessCountry([]), "ID");
+assert.equal(countryOf(undefined).code, "ID"); // existing users without a country
+assert.equal(guessCountry(["en-US"], "Asia/Jakarta"), "ID");
+assert.equal(countryOf("ID").currency, "IDR");
 assert.equal(countryOf("XX").name, "Somewhere else");
 assert.equal(wantsAkahu({ country: "NZ" }), true);
 assert.equal(wantsAkahu({ country: "US" }), false);
-assert.equal(wantsAkahu({}), false); // no country means US
+assert.equal(wantsAkahu({}), false); // no country means Indonesia
 assert.equal(wantsAkahu(null), false);
 assert.equal(wantsAkahu({ country: "US", alsoBanksIn: ["NZ"] }), true);
 

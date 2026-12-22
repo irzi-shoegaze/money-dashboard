@@ -37,6 +37,7 @@ export const COUNTRIES: Country[] = [
   { code: "BR", name: "Brazil", currency: "BRL", locale: "pt-BR", providers: ["belvo", "csv"], tax: "none", cards: false },
   { code: "MX", name: "Mexico", currency: "MXN", locale: "es-MX", providers: ["csv"], tax: "none", cards: false },
   { code: "JP", name: "Japan", currency: "JPY", locale: "ja-JP", providers: ["csv"], tax: "none", cards: false },
+  { code: "ID", name: "Indonesia", currency: "IDR", locale: "id-ID", providers: ["csv"], tax: "none", cards: false },
   { code: "PH", name: "Philippines", currency: "PHP", locale: "en-PH", providers: ["csv"], tax: "none", cards: false },
   { code: "AE", name: "United Arab Emirates", currency: "AED", locale: "en-AE", providers: ["csv"], tax: "none", cards: false },
 ];
@@ -44,13 +45,17 @@ export const COUNTRIES: Country[] = [
 // Anything not listed still works: its own currency guess is the caller's job; banks by CSV, no tax module.
 export const OTHER: Country = { code: "XX", name: "Somewhere else", currency: "USD", locale: "en-US", providers: ["csv"], tax: "none", cards: false };
 
-export const countryOf = (code?: string | null): Country => COUNTRIES.find((c) => c.code === code) ?? (code ? { ...OTHER, code } : COUNTRIES[0]);
+// This copy of broke is set up for Indonesia: no country saved yet means Indonesia, never the US.
+export const DEFAULT_COUNTRY = "ID";
+const HOME = COUNTRIES.find((c) => c.code === DEFAULT_COUNTRY)!;
+
+export const countryOf = (code?: string | null): Country => COUNTRIES.find((c) => c.code === code) ?? (code ? { ...OTHER, code } : HOME);
 
 // Time zones that name a listed country. First-run picker.
 const TZ: Record<string, string> = {
   "Pacific/Auckland": "NZ", "Europe/London": "GB", "Europe/Dublin": "IE", "Asia/Kolkata": "IN", "Asia/Calcutta": "IN", "Europe/Berlin": "DE",
   "Europe/Paris": "FR", "Europe/Madrid": "ES", "Europe/Rome": "IT", "Europe/Amsterdam": "NL", "Europe/Stockholm": "SE", "Asia/Singapore": "SG",
-  "Africa/Johannesburg": "ZA", "America/Sao_Paulo": "BR", "America/Mexico_City": "MX", "Asia/Tokyo": "JP", "Asia/Manila": "PH", "Asia/Dubai": "AE",
+  "Africa/Johannesburg": "ZA", "America/Sao_Paulo": "BR", "America/Mexico_City": "MX", "Asia/Tokyo": "JP", "Asia/Jakarta": "ID", "Asia/Pontianak": "ID", "Asia/Makassar": "ID", "Asia/Jayapura": "ID", "Asia/Manila": "PH", "Asia/Dubai": "AE",
   "America/Toronto": "CA", "America/Vancouver": "CA", "America/Edmonton": "CA", "America/Winnipeg": "CA", "America/Halifax": "CA",
   // The US zones in the IANA database (zone1970.tab), plus Honolulu. "US/Eastern"-style aliases are handled in guessCountry.
   ...Object.fromEntries([
@@ -62,11 +67,11 @@ const TZ: Record<string, string> = {
   "Pacific/Honolulu": "US",
 };
 // Best guess at the user's country: their time zone (plenty of people abroad keep "en-US"), else the region of
-// their browser languages ("en-NZ"), else US.
+// their browser languages ("en-NZ"), else Indonesia.
 export function guessCountry(languages: readonly string[], tz?: string) {
   const listed = (c?: string) => (c && COUNTRIES.some((x) => x.code === c) ? c : undefined);
   const byTz = listed(tz?.startsWith("Australia/") ? "AU" : tz?.startsWith("US/") ? "US" : TZ[tz ?? ""]);
-  return byTz ?? languages.map((l) => listed(l.split(/[-_]/)[1]?.toUpperCase())).find(Boolean) ?? "US";
+  return byTz ?? languages.map((l) => listed(l.split(/[-_]/)[1]?.toUpperCase())).find(Boolean) ?? DEFAULT_COUNTRY;
 }
 
 /** Akahu reads NZ banks: for people in NZ, and anyone else who says they also bank there (Settings, money profile). */

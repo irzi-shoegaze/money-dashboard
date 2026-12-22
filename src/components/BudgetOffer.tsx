@@ -14,7 +14,7 @@ export const SETUP = "setup";
 export async function writeBudgets(changes: Changes) {
   const db = createClient();
   const { data: { user } } = await db.auth.getUser();
-  if (!user) return "Couldn't save that. Try again in a moment.";
+  if (!user) return "Gagal menyimpan. Coba sebentar lagi.";
   const now = new Date().toISOString();
   const up = Object.entries(changes).flatMap(([category_id, amount]) => (amount === null ? [] : [{ user_id: user.id, category_id, amount, updated_at: now }]));
   const del = Object.keys(changes).filter((k) => changes[k] === null);
@@ -22,7 +22,7 @@ export async function writeBudgets(changes: Changes) {
   const error = res.map((r) => r?.error).find(Boolean);
   if (!error) return "";
   console.error("[broke] budgets:", error.code, error.message);
-  return ["42P01", "PGRST205", "42501"].includes(error.code) ? SETUP : "Couldn't save that. Change undone.";
+  return ["42P01", "PGRST205", "42501"].includes(error.code) ? SETUP : "Gagal menyimpan. Perubahan dibatalkan.";
 }
 
 // Your own spending category, with no budget yet. Returns its id, or null if it couldn't be saved.
@@ -65,13 +65,13 @@ export function BudgetOffer({ proposed }: { proposed: Record<string, unknown> })
       <ul className="space-y-1">
         {changes.map((c) => (
           <li key={c.label} className="flex justify-between gap-3">
-            <span className="truncate">{c.label}{!c.id && <span className="text-muted"> · new</span>}</span>
-            <span className="tabular shrink-0">{c.from !== null && <span className="text-muted">{money0(c.from)} → </span>}{c.to === null ? "removed" : money0(c.to)}</span>
+            <span className="truncate">{c.label}{!c.id && <span className="text-muted"> · baru</span>}</span>
+            <span className="tabular shrink-0">{c.from !== null && <span className="text-muted">{money0(c.from)} → </span>}{c.to === null ? "dihapus" : money0(c.to)}</span>
           </li>
         ))}
       </ul>
       <button onClick={apply} disabled={state === "saving" || state === "saved"} className="btn !py-1 text-sm inline-flex items-center gap-1.5">
-        {state === "saved" ? <><Check size={14} />Applied to your budget</> : state === "failed" ? "Couldn't save. Try again" : "Apply to my budget"}
+        {state === "saved" ? <><Check size={14} />Budget diperbarui</> : state === "failed" ? "Gagal menyimpan. Coba lagi" : "Terapkan ke budget"}
       </button>
     </div>
   );

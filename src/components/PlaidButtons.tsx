@@ -190,12 +190,12 @@ export function SyncButton({ subtle = false }: { subtle?: boolean }) {
         const res = await fetch("/api/plaid/sync", { method: "POST" });
         const body = await res.json().catch(() => ({}));
         const added = (body.results ?? []).reduce((s: number, r: { added: number }) => s + r.added, 0);
-        setResult(!res.ok ? "Sync failed" : added ? `${added} new` : "Up to date");
+        setResult(!res.ok ? "Sinkron gagal" : added ? `${added} baru` : "Sudah terbaru");
         setBusy(false);
         router.refresh();
       }}
     >
-      {busy ? "Syncing..." : result || "Sync now"}
+      {busy ? "Menyinkronkan..." : result || "Sinkronkan"}
     </button>
   );
 }

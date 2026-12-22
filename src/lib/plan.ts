@@ -57,7 +57,7 @@ export function stepOf(m: { ref?: string | null; kind: Kind; step?: number | nul
 export const STARTER_MONTHS = 1;
 export const FULL_MONTHS = 3;
 // Categories counted as essential spending for the emergency fund.
-export const ESSENTIAL_KEYS = ["GROCERIES", "RENT_AND_UTILITIES", "TRANSPORTATION", "MEDICAL", "LOAN_PAYMENTS"];
+export const ESSENTIAL_KEYS = ["GROCERIES", "RENT_AND_UTILITIES", "TRANSPORTATION", "MEDICAL", "FAMILY_SUPPORT", "LOAN_PAYMENTS"];
 export const DOUBT_NOTE = "Some numbers look off. Check your linked accounts.";
 export const EFFORTS = ["5 min", "30 min", "1 hour+"] as const;
 export const STATUSES = ["todo", "doing", "done", "dismissed"] as const;

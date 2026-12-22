@@ -19,8 +19,8 @@ export function DemoBankButton({ onDone, primary = false }: { onDone?: () => voi
   }
   return (
     <>
-      <button onClick={add} disabled={busy} className={primary ? "btn-primary" : "btn"}>{busy ? "Adding made-up data..." : "Use made-up data"}</button>
-      <p className="text-xs text-muted">A pretend bank with three months of everyday spending. No Plaid account needed. Clear it any time in Settings, Database.</p>
+      <button onClick={add} disabled={busy} className={primary ? "btn-primary" : "btn"}>{busy ? "Menambah data contoh..." : "Pakai data contoh"}</button>
+      <p className="text-xs text-muted">Bank pura-pura dengan tiga bulan transaksi harian, untuk mencoba. Bisa dihapus kapan saja di Pengaturan, bagian Database.</p>
       {err && <p className="text-sm text-bad">{err}</p>}
     </>
   );
