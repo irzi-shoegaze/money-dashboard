@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Dropdown } from "@/components/Dropdown";
 import { Modal } from "@/components/Modal";
+import { useMoney } from "@/components/Money";
 import { toast } from "@/components/Toast";
 import { createClient } from "@/utils/supabase/client";
 
@@ -19,15 +20,20 @@ const KINDS = [
 // Rename an account, say what kind it is, or delete it. The kind decides where it counts: a credit card's balance is a
 // debt and its purchases are spending on the card. Linked accounts come back on the next sync, so only accounts you
 // added or imported can be deleted; a linked one is hidden instead, or its bank removed under Connections.
-export function AccountEdit({ id, name, bankName, type, manual }: { id: string; name: string; bankName: string; type: string; manual: boolean }) {
+export function AccountEdit({ id, name, bankName, type, manual, balance, currency }: { id: string; name: string; bankName: string; type: string; manual: boolean; balance: number | null; currency: string | null }) {
   const router = useRouter();
+  const { currency: home, typed, parseAmount } = useMoney();
+  const cur = currency ?? home;
+  const shown = (n: number | null) => (cur === "IDR" ? `${Number(n) < 0 ? "-" : ""}${typed(String(Math.abs(Math.round(Number(n ?? 0)))))}` : String(n ?? 0));
+  const [now, setNow] = useState<string | null>(null); // null: not touched
+
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState(name);
   const [kind, setKind] = useState(type);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState("");
-  const close = () => { setOpen(false); setConfirm(false); setErr(""); };
+  const close = () => { setNow(null); setOpen(false); setConfirm(false); setErr(""); };
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -36,6 +42,11 @@ export function AccountEdit({ id, name, bankName, type, manual }: { id: string; 
     if (kind !== type) patch.type_override = kind;
     // RLS blocks with 0 rows, not an error.
     const { data, error } = await createClient().from("accounts").update(patch).eq("id", id).select("id");
+    if (!error && data?.length && now !== null && now.trim()) {
+      const n = cur === "IDR" ? Number(now.replace(/\D/g, "")) * (now.trim().startsWith("-") ? -1 : 1) : parseAmount(now);
+      const res = await fetch("/api/accounts/balance", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, balance: n }) }).catch(() => null);
+      if (!res?.ok) return setBusy(false), setErr("Gagal menyimpan saldo. Coba lagi.");
+    }
     setBusy(false);
     if (error || !data?.length) return setErr(/type_override/.test(error?.message ?? "") ? "This needs a database update. Open Setup to run it." : "Couldn't save that. Try again.");
     close();
@@ -70,6 +81,13 @@ export function AccountEdit({ id, name, bankName, type, manual }: { id: string; 
               <span className="text-sm font-medium">Name</span>
               <input data-autofocus value={label} onChange={(e) => setLabel(e.target.value)} placeholder={bankName} className="select" />
             </label>
+            {manual && (
+              <label className="block space-y-1.5">
+                <span className="text-sm font-medium">Saldo sekarang</span>
+                <input name="balance" inputMode={cur === "IDR" ? "numeric" : "decimal"} value={now ?? shown(balance)} onChange={(e) => setNow(cur === "IDR" ? `${e.target.value.trim().startsWith("-") ? "-" : ""}${typed(e.target.value.replace("-", ""))}` : e.target.value)} className="select tabular" />
+                <span className="block text-xs text-muted">Samakan dengan aplikasi bankmu. Setelah itu saldo bergerak sendiri dari transaksi yang kamu catat.</span>
+              </label>
+            )}
             <div className="space-y-1.5">
               <span className="block text-sm font-medium">What kind of account is it?</span>
               <Dropdown label="Kind of account" placeholder="Choose a kind" value={kind} onChange={setKind} options={KINDS} />
