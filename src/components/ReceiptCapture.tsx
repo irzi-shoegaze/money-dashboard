@@ -44,7 +44,7 @@ const dataUrl = (b: Blob) => new Promise<string>((ok, fail) => { const r = new F
 // "Tambah dari foto": choose or take a photo, press read (only then is it sent, to the AI named on the button), check every
 // field, save. Skipping the AI keeps the photo and leaves the fields to you. On a hosted copy the photo can also wait in line
 // for Claude on your own computer; what it read shows up under the button, to check and save.
-export function ReceiptCapture({ accounts, cats, primary = false }: { accounts: Acct[]; cats: Category[]; primary?: boolean }) {
+export function ReceiptCapture({ accounts, cats, primary = false, queueOnly = false, photoOnly = false, onClose }: { accounts: Acct[]; cats: Category[]; primary?: boolean; queueOnly?: boolean; photoOnly?: boolean; onClose?: () => void }) {
   const { currency: home, typed, parseAmount, money, dayLabel } = useMoney();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -68,7 +68,7 @@ export function ReceiptCapture({ accounts, cats, primary = false }: { accounts: 
   }, [open, reader]);
 
   const loadLine = useCallback(() => fetch("/api/receipts/queue").then((r) => (r.ok ? r.json() : null)).then((r: Queue | null) => { if (r) setLine(r); }).catch(() => {}), []);
-  useEffect(() => { void loadLine(); }, [loadLine]);
+  useEffect(() => { if (!photoOnly) void loadLine(); }, [loadLine, photoOnly]);
   const pending = line.items.some((i) => i.status === "waiting" || i.status === "reading");
   useEffect(() => {
     if (!pending) return;
@@ -87,6 +87,7 @@ export function ReceiptCapture({ accounts, cats, primary = false }: { accounts: 
     abort.current?.abort();
     if (photo) URL.revokeObjectURL(photo.url);
     setOpen(false); setStep("pick"); setPhoto(null); setReader(null); setWarn(""); setErr(""); setSame(""); setBusy(false); setF(blank);
+    onClose?.();
   }
   async function choose(file?: File) {
     if (!file) return;
@@ -179,9 +180,9 @@ export function ReceiptCapture({ accounts, cats, primary = false }: { accounts: 
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`${primary ? "btn-primary" : "btn"} inline-flex items-center gap-1.5`}><Camera size={15} /> Tambah dari foto</button>
-      {!!line.items.length && (
-        <section className="card w-full mt-3 p-4 text-left" aria-label="Antrean struk">
+      {!queueOnly && <button type="button" onClick={() => setOpen(true)} className={`${primary ? "btn-primary" : "btn"} inline-flex items-center gap-1.5`}><Camera size={16} /> Tambah dari foto</button>}
+      {!photoOnly && !!line.items.length && (
+        <section className="card w-full p-4 text-left" aria-label="Antrean struk">
           <p className="text-sm font-medium">Antrean struk</p>
           {pending && <p className="text-sm text-muted">{line.online ? "Claude di komputermu sedang membacanya." : "Dibaca saat laptopmu menyala dan tersambung."}</p>}
           <ul className="mt-2">

@@ -83,9 +83,9 @@ try {
     console.log("this browser signed up:", devices.length ? `yes, ${new URL(devices[0].endpoint).hostname}` : "no (headless Chrome often can't)");
     await shot("notifications-on");
   } else console.log("notifications not offered:", await page.evaluate(() => Notification.permission));
-  for (const p of ["/transactions", "/more", "/goals", "/budgets", "/recurring"]) {
+  for (const p of ["/transactions", "/spending", "/accounts", "/more", "/goals", "/budgets", "/recurring"]) {
     await page.goto(BASE + p, { waitUntil: "networkidle0" });
-    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${p} fits the screen`);
+    assert(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, innerWidth) <= 391), `${p} fits the screen`);
     await shot(p.slice(1));
   }
   console.log("page problems:", bad.length ? bad : "none");

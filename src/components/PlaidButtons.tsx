@@ -182,7 +182,7 @@ export function SyncButton({ subtle = false }: { subtle?: boolean }) {
   }, [result]);
   return (
     <button
-      className={subtle ? "text-xs underline underline-offset-2 hover:opacity-70" : "btn"}
+      className={subtle ? "hit text-[13px] text-muted underline underline-offset-2 hover:opacity-70" : "btn"}
       disabled={busy}
       aria-live="polite"
       onClick={async () => {

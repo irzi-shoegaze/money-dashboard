@@ -1,6 +1,4 @@
-import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { CategoryIcon } from "@/components/Icons";
 import { Merchant } from "@/components/Merchant";
 import { displayName, type Txn } from "@/lib/data";
 import { dateLabel, homeCurrency, money, signed } from "@/lib/format";
@@ -20,20 +18,18 @@ export function TxnList({ txns, today }: { txns: Txn[]; today: string }) {
   const home = homeCurrency();
   const curOf = (list: Txn[]) => { const c = new Set(list.map((t) => t.currency ?? home)); return c.size === 1 ? [...c][0] : null; };
   return (
-    <div>
+    <div className="pb-2">
       {[...days].map(([date, list]) => (
         <div key={date}>
-          <div className="flex justify-between bg-canvas/70 px-6 py-2.5 text-xs text-muted">
-            <span className="text-ink">{fullDate(date)}</span>
+          <div className="flex justify-between px-4 @lg:px-6 pt-4 pb-1 text-[13px] text-muted">
+            <span className="font-medium">{fullDate(date)}</span>
             {curOf(list) && <span className="tabular">{money(list.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0), curOf(list))}</span>}
           </div>
           {list.map((t) => (
-            <Link key={t.id} href={`/transactions?q=${encodeURIComponent(displayName(t))}`} className="flex items-center gap-4 px-4 @lg:px-6 py-3 border-b border-line last:border-0 row-hover group">
+            <Link key={t.id} href={`/transactions?q=${encodeURIComponent(displayName(t))}`} className="flex items-center gap-3 px-4 @lg:px-6 py-2.5 row-hover group">
               <Merchant name={displayName(t)} logo={t.logo_url} color={t.category?.color} icon={t.category?.icon} />
-              <span className="flex-1 min-w-0 truncate">{displayName(t)}{t.pending && <span className="text-xs text-muted"> · Tertunda</span>}{pairs.to.has(t.id) && <span className="text-xs text-muted"> · Ke {pairs.to.get(t.id)}</span>}</span>
-              <span className="hidden @lg:block"><CategoryIcon icon={t.category?.icon} color={t.category?.color} /></span>
-              <span className={`min-w-24 text-right tabular font-medium ${t.amount < 0 ? "text-good" : ""}`}>{signed(t.amount, t.currency)}</span>
-              <span className="size-8 rounded-full border border-line hidden @lg:grid place-items-center text-muted transition-all duration-150 group-hover:border-ink group-hover:text-ink group-hover:translate-x-0.5"><ChevronRight size={16} /></span>
+              <span className="flex-1 min-w-0"><span className="block truncate font-medium">{displayName(t)}{t.pending && <span className="text-xs text-muted"> · Tertunda</span>}{pairs.to.has(t.id) && <span className="text-xs text-muted"> · Ke {pairs.to.get(t.id)}</span>}</span><span className="block truncate text-[13px] text-muted">{t.category?.label ?? "Tanpa kategori"}</span></span>
+              <span className={`text-right tabular font-semibold whitespace-nowrap ${t.amount < 0 ? "text-good" : ""}`}>{signed(t.amount, t.currency)}</span>
             </Link>
           ))}
         </div>

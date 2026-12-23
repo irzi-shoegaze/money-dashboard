@@ -160,7 +160,7 @@ export function BudgetEditor({ basis, cats: all, initial, year, range, today, in
         <div className="flex flex-wrap items-center justify-between gap-3 px-1">
           <div className="section-label">Budget-mu</div>
           <div className="flex flex-wrap gap-2">
-            <div className="flex rounded-full border border-line p-0.5" role="group" aria-label="Tampilan">
+            <div className="hidden md:flex rounded-full border border-line p-0.5" role="group" aria-label="Tampilan">
               {([["list", LayoutList, "Daftar"], ["table", Table2, "Tabel"]] as const).map(([v, Icon, name]) => (
                 <button key={v} aria-label={name} aria-pressed={view === v} title={name} onClick={() => pickView(v)} className={`size-7 grid place-items-center rounded-full ${view === v ? "bg-ink text-on-ink" : "text-muted hover:bg-[var(--hover)]"}`}><Icon size={15} /></button>
               ))}
@@ -506,19 +506,21 @@ function Row({ c, past, amount, editing, onEdit, onCancel, onSave, onDelete }: {
     <li data-row={c.id} className="px-5 md:px-6 py-4 border-b border-line last:border-0">
       <div className="flex items-center gap-3">
         <CategoryIcon icon={c.icon} color={c.color} size={36} />
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
+          <div className="min-w-0">
           <Link href={`/transactions?category=${c.id}&range=30`} className="block font-medium truncate hover:underline underline-offset-2">{c.label}</Link>
-          <div className="text-xs tabular">
+          <div className="text-[13px] tabular">
             <span className={TEXT[t]}>{status}</span>
-            <span className="text-muted"> · {past ? "bulan ini" : "bulan lalu"} {money0(c.last)}</span>
+            <span className="hidden @lg:inline text-muted"> · {past ? "bulan ini" : "bulan lalu"} {money0(c.last)}</span>
           </div>
-        </div>
+          </div>
         {!editing && (
           <button onClick={onEdit} aria-label={`Ubah budget ${c.label}`} className="tabular text-right rounded-xl px-2.5 py-1.5 -mr-2.5 hover:bg-[var(--hover-strong)] shrink-0">
-            <span className="font-medium">{money0(c.spent)}</span>
-            <span className="text-muted"> / {money0(amount)}</span>
+            <span className="block @lg:inline font-semibold">{money0(c.spent)}</span>
+            <span className="block @lg:inline text-[13px] @lg:text-[length:inherit] text-muted"><span className="@lg:hidden">dari</span><span className="hidden @lg:inline"> /</span> {money0(amount)}</span>
           </button>
         )}
+        </div>
       </div>
       <div className="mt-3 pl-12">
         <Bar used={amount ? c.spent / amount : 1} tone={t} color="var(--chart)" />

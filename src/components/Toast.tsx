@@ -46,7 +46,7 @@ export function Toaster() {
     setItems((xs) => xs.filter((x) => x.id !== t.id));
   };
   const region = (
-    <div role="status" aria-live="polite" className="fixed z-50 left-1/2 -translate-x-1/2 bottom-[calc(144px+env(safe-area-inset-bottom))] md:bottom-6 w-max max-w-[calc(100vw-32px)] flex flex-col items-center gap-2 pointer-events-none">
+    <div role="status" aria-live="polite" className="fixed z-50 left-1/2 -translate-x-1/2 bottom-[calc(80px+env(safe-area-inset-bottom))] md:bottom-6 w-max max-w-[calc(100vw-32px)] flex flex-col items-center gap-2 pointer-events-none">
       {items.map((t) => (
         <div key={t.id} data-toast={t.id} className="pointer-events-auto flex items-center gap-4 bg-[#141414] text-white ring-1 ring-white/10 text-sm rounded-full pl-5 pr-2 py-2 shadow-[0_12px_30px_-10px_#00000066] animate-[fade_.15s_ease-out]">
           {t.text}

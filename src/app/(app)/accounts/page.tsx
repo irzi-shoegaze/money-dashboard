@@ -8,7 +8,7 @@ import { Merchant } from "@/components/Merchant";
 import { ownedCards } from "@/lib/cards";
 import { ConnectionActions, SyncButton } from "@/components/PlaidButtons";
 import { getUser } from "@/lib/data";
-import { money, money0, plural } from "@/lib/format";
+import { money, money0 } from "@/lib/format";
 
 type Holding = { id: string; name: string | null; ticker: string | null; type: string | null; quantity: number | null; value: number | null; cost_basis: number | null };
 type Account = { id: string; name: string; official_name?: string | null; custom_name: string | null; mask: string | null; type: string; subtype: string | null; current_balance: number | null; currency: string | null; home: number | null; included: boolean; holdings: Holding[] };
@@ -25,15 +25,15 @@ type Item = {
 };
 
 const GROUPS: { type: string; label: string; icon: LucideIcon; debt: boolean }[] = [
-  { type: "depository", label: "Cash", icon: Landmark, debt: false },
-  { type: "investment", label: "Investments", icon: BarChart3, debt: false },
-  { type: "other", label: "Property and other", icon: Gem, debt: false }, // manual cars, homes, valuables (Add accounts)
-  { type: "credit", label: "Credit cards", icon: CreditCard, debt: true },
-  { type: "loan", label: "Loans", icon: HandCoins, debt: true },
+  { type: "depository", label: "Bank & tunai", icon: Landmark, debt: false },
+  { type: "investment", label: "Investasi", icon: BarChart3, debt: false },
+  { type: "other", label: "Properti dan lainnya", icon: Gem, debt: false }, // manual cars, homes, valuables (Add accounts)
+  { type: "credit", label: "Kartu kredit", icon: CreditCard, debt: true },
+  { type: "loan", label: "Pinjaman", icon: HandCoins, debt: true },
 ];
 
 // Plaid subtypes are lowercase codes ("hsa", "401k", "roth"); everything else just gets capitalised.
-const SUBTYPES: Record<string, string> = { hsa: "HSA", "401k": "401(k)", "403b": "403(b)", "457b": "457(b)", ira: "IRA", roth: "Roth IRA", "roth 401k": "Roth 401(k)", "529": "529", sep: "SEP IRA", "simple ira": "SIMPLE IRA", brokerage: "Brokerage", cd: "CD" };
+const SUBTYPES: Record<string, string> = { hsa: "HSA", "401k": "401(k)", "403b": "403(b)", "457b": "457(b)", ira: "IRA", roth: "Roth IRA", "roth 401k": "Roth 401(k)", "529": "529", sep: "SEP IRA", "simple ira": "SIMPLE IRA", brokerage: "Brokerage", cd: "Deposito", checking: "Rekening", savings: "Tabungan", cash: "Tunai", "credit card": "Kartu kredit", other: "Lainnya", vehicle: "Kendaraan", property: "Properti", crypto: "Kripto" };
 // Manual accounts keep the kind picked on Add accounts as their subtype.
 const MANUAL_ICON: Record<string, LucideIcon> = { vehicle: Car, property: House, crypto: Bitcoin, cash: Banknote, other: Gem };
 // Plaid's cash position inside a brokerage ("CUR:USD U S Dollar").
@@ -41,13 +41,13 @@ const isCash = (h: Holding) => h.type === "cash" || /^(CASH|CUR:)/.test(h.ticker
 // What a connection holds, so two from the same bank read apart: "Cash, credit cards and loans".
 const holds = (accounts: Account[]) => {
   const ls = GROUPS.filter((g) => accounts.some((a) => a.type === g.type)).map((g, i) => (i ? g.label.toLowerCase() : g.label));
-  return ls.length > 1 ? `${ls.slice(0, -1).join(", ")} and ${ls.at(-1)}` : ls[0] ?? "";
+  return ls.length > 1 ? `${ls.slice(0, -1).join(", ")} dan ${ls.at(-1)}` : ls[0] ?? "";
 };
 const subtypeLabel = (s: string) => SUBTYPES[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 
 const ago = (iso: string) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+  return m < 1 ? "baru saja" : m < 60 ? `${m} menit lalu` : m < 1440 ? `${Math.round(m / 60)} jam lalu` : `${Math.round(m / 1440)} hari lalu`;
 };
 
 export default async function Accounts() {
@@ -67,7 +67,7 @@ export default async function Accounts() {
     const { data: first } = ids.length ? await supabase.from("transactions").select("date").in("account_id", ids).order("date").limit(1) : { data: [] };
     return [i.id, (first?.[0]?.date as string | undefined) ?? null] as const;
   })));
-  const manualItem = { id: "manual", institution_name: "Added by you", institution_logo: null, institution_color: null, last_synced_at: null, accounts: [] };
+  const manualItem = { id: "manual", institution_name: "Dicatat sendiri", institution_logo: null, institution_color: null, last_synced_at: null, accounts: [] };
   const all = [
     ...items.flatMap((i) => i.accounts.map((a) => ({ ...a, item: i }))),
     ...((manual ?? []) as unknown as Account[]).map((a) => ({ ...a, holdings: [], item: manualItem })),
@@ -79,23 +79,19 @@ export default async function Accounts() {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="flex gap-2 items-start flex-wrap">
-        <Link href="/accounts/add" className="btn-primary">Add account</Link>
+      <div className="flex gap-2 items-center flex-wrap">
+        <Link href="/accounts/add" className="btn-primary inline-flex items-center">Tambah akun</Link>
         {!!items.length && <SyncButton />}
       </div>
 
       {!!all.length && (
-        <section className="card grid grid-cols-1 @md:grid-cols-3 divide-y @md:divide-y-0 @md:divide-x divide-line">
-          {[
-            ["Assets", assets, ""],
-            ["Debts", debts, "text-bad"],
-            ["Net worth", assets - debts, ""],
-          ].map(([label, v, cls]) => (
-            <div key={label as string} className="px-6 py-4 @md:py-6">
-              <div className="section-label">{label}</div>
-              <div className={`text-2xl font-semibold tracking-[-0.02em] tabular mt-1 ${cls}`}>{money0(v as number)}</div>
-            </div>
-          ))}
+        <section className="card p-5 md:p-6">
+          <h2 className="section-label">Kekayaan bersih</h2>
+          <p className="figure mt-1 !font-bold">{money0(assets - debts)}</p>
+          <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-[15px]">
+            <div><dt className="text-[13px] text-muted">Harta</dt><dd className="font-semibold tabular">{money0(assets)}</dd></div>
+            <div><dt className="text-[13px] text-muted">Utang</dt><dd className={`font-semibold tabular ${debts > 0 ? "text-bad" : ""}`}>{money0(debts)}</dd></div>
+          </dl>
         </section>
       )}
 
@@ -112,7 +108,7 @@ export default async function Accounts() {
             <section className="card overflow-hidden">
               {rows.map((a) => (
                 <div key={a.id} className={`border-b border-line last:border-0 ${a.included ? "" : "opacity-50"}`}>
-                <div className="row-hover flex items-center gap-4 px-6 py-4">
+                <div className="row-hover flex items-center gap-3 @lg:gap-4 px-4 @lg:px-6 py-3.5">
                   {(() => {
                     const card = a.type === "credit" ? ownedCards([a])[0] : undefined;
                     if (card) return <CardArt card={card} w="w-14" />;
@@ -120,10 +116,11 @@ export default async function Accounts() {
                     return <span className="size-9 rounded-full bg-canvas grid place-items-center shrink-0"><RowIcon size={17} strokeWidth={1.6} aria-hidden /></span>;
                   })()}
                   <div className="flex-1 min-w-0">
-                    <div className="truncate">{a.custom_name || a.name} <span className="text-muted">{a.mask ? `··${a.mask}` : ""}</span></div>
-                    <div className="text-xs text-muted">{a.item.institution_name}{a.subtype ? ` · ${subtypeLabel(a.subtype)}` : ""}</div>
+                    <div className="truncate font-medium">{a.custom_name || a.name} <span className="text-muted">{a.mask ? `··${a.mask}` : ""}</span></div>
+                    <div className="@lg:hidden tabular font-semibold">{money(a.current_balance, a.currency)}</div>
+                    <div className="text-[13px] text-muted truncate">{a.subtype ? subtypeLabel(a.subtype) : a.item.institution_name}<span className="hidden @lg:inline">{a.subtype ? ` · ${a.item.institution_name}` : ""}</span></div>
                   </div>
-                  <span className="tabular font-medium">{money(a.current_balance, a.currency)}</span>
+                  <span className="hidden @lg:inline tabular font-semibold">{money(a.current_balance, a.currency)}</span>
                   <AccountEdit id={a.id} name={a.custom_name || a.name} bankName={a.name} type={a.type} manual={a.item.id === "manual"} balance={a.current_balance} currency={a.currency} />
                   <AccountToggle id={a.id} included={a.included} name={a.custom_name || a.name} />
                 </div>
@@ -141,7 +138,7 @@ export default async function Accounts() {
                           </div>
                           {!cash && (
                             <div className="pl-[4.25rem] flex flex-wrap gap-x-3 text-xs text-muted tabular">
-                              {gain != null && <span className={gain < 0 ? "text-bad" : ""}>{gain < 0 ? "down " : "up "}{money0(Math.abs(gain), a.currency)}</span>}
+                              {gain != null && <span className={gain < 0 ? "text-bad" : ""}>{gain < 0 ? "turun " : "naik "}{money0(Math.abs(gain), a.currency)}</span>}
                               <HoldingFee ticker={h.ticker} type={h.type} value={h.value} />
                             </div>
                           )}
@@ -159,7 +156,7 @@ export default async function Accounts() {
 
       {!!items.length && (
         <div className="space-y-3">
-          <div className="section-label px-1">Connections</div>
+          <div className="section-label px-1">Koneksi bank</div>
           <section className="card overflow-hidden">
             {items.map((item) => (
               <div key={item.id} className="flex flex-wrap items-center gap-4 px-6 py-4 border-b border-line last:border-0">
@@ -167,15 +164,15 @@ export default async function Accounts() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     {item.institution_name ?? "Bank"}
-                    {item.status && item.status !== "ok" && <span className="text-xs font-medium text-bad border border-bad rounded-full px-2 py-0.5">Needs attention</span>}
+                    {item.status && item.status !== "ok" && <span className="text-xs font-medium text-bad border border-bad rounded-full px-2 py-0.5">Perlu dicek</span>}
                   </div>
                   <div className="text-xs text-muted">
                     {item.status && item.status !== "ok"
-                      ? item.status === "ITEM_LOGIN_REQUIRED" ? "Sign in to your bank again to keep syncing." : (item.error ?? "This connection stopped syncing.")
-                      : `${holds(item.accounts) ? `${holds(item.accounts)} · ` : ""}${plural(item.accounts.length, "account")}${since.get(item.id) ? ` · history from ${new Date(`${since.get(item.id)}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}` : ""} · synced ${item.last_synced_at ? ago(item.last_synced_at) : "never"}`}
+                      ? item.status === "ITEM_LOGIN_REQUIRED" ? "Masuk ke bankmu lagi supaya tetap tersambung." : (item.error ?? "Koneksi ini berhenti.")
+                      : `${holds(item.accounts) ? `${holds(item.accounts)} · ` : ""}${`${item.accounts.length} akun`}${since.get(item.id) ? ` · riwayat sejak ${new Date(`${since.get(item.id)}T12:00:00Z`).toLocaleDateString("id-ID", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}` : ""} · diperbarui ${item.last_synced_at ? ago(item.last_synced_at) : "belum pernah"}`}
                   </div>
                 </div>
-                <ConnectionActions itemId={item.id} broken={item.provider === "plaid" && !!item.status && item.status !== "ok"} name={item.institution_name ?? "this bank"} />
+                <ConnectionActions itemId={item.id} broken={item.provider === "plaid" && !!item.status && item.status !== "ok"} name={item.institution_name ?? "bank ini"} />
               </div>
             ))}
           </section>
@@ -184,8 +181,8 @@ export default async function Accounts() {
 
       {!all.length && (
         <section className="card p-10 text-center space-y-2">
-          <div className="card-title">No accounts yet</div>
-          <p className="text-sm text-muted">Link a bank to see balances, transactions and recurring charges, and a brokerage, 401(k) or HSA to see what you hold.</p>
+          <div className="card-title">Belum ada akun</div>
+          <p className="text-sm text-muted">Tambah rekening, dompet digital, atau uang tunai supaya saldonya terlihat di sini.</p>
         </section>
       )}
     </div>

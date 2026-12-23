@@ -76,7 +76,7 @@ export default async function Recurring() {
     const late = kind === "sub" && s.last_date && (now.getTime() - Date.parse(s.last_date)) / 864e5 > (DAYS[s.frequency] ?? 31) * 1.5;
     const back = kind === "off" && s.user_state === "stopped" && s.stopped_at && s.last_date && s.last_date > s.stopped_at;
     return (
-      <div key={s.id} data-stream={s.name} className={`row-hover flex flex-wrap items-center gap-x-4 gap-y-2 px-6 py-4 border-b border-line last:border-0 ${kind === "off" ? "text-muted" : ""}`}>
+      <div key={s.id} data-stream={s.name} className={`row-hover flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 @lg:px-6 py-3.5 border-b border-line last:border-0 ${kind === "off" ? "text-muted" : ""}`}>
         <Merchant name={s.name} logo={logos.get(s.merchant_name)} color={s.category?.color} icon={s.category?.icon} />
         <div className="flex-1 min-w-0">
           <div className="truncate font-medium">{s.name}</div>
@@ -90,8 +90,8 @@ export default async function Recurring() {
           {back && <div className="text-xs text-bad">Masih ditagih {dayLabel(s.last_date!)}. Cek apakah benar sudah berhenti.</div>}
           {kind !== "off" && cardBills.country.cards && advice.has(s.id) && <div className="mt-1"><BillAdvice item={advice.get(s.id)!} money={cardBills.money} /></div>}
         </div>
-        <span className={`tabular font-medium ${s.is_income ? "text-good" : ""}`}>{money(mine, cur)}</span>
-        <div className="flex gap-2 justify-end basis-full @xl:basis-auto">
+        <span className={`tabular font-semibold ${s.is_income ? "text-good" : ""}`}>{money(mine, cur)}</span>
+        <div className="flex gap-2 pl-12 @xl:pl-0 @xl:justify-end basis-full @xl:basis-auto">
           {kind === "sub" && <SubscriptionEdit id={s.id} name={s.name} bankName={billName(s.merchant_name)} full={full} sharedBy={s.shared_by ?? 1} myShare={s.my_share == null ? null : Number(s.my_share)} />}
           {(kind === "sub" || (kind === "bill" && cardBills.country.cards)) && <CancelActions stream={{ ...s, merchant_name: s.name, average_amount: mine }} kind={negotiable(s.merchant_name, categoryOf(s, txns))} state={state} />}
           {kind === "bill" && <StateButton id={s.id} state="confirmed" label="Ini langganan" done={`${s.name} masuk daftar langganan`} />}
@@ -114,10 +114,10 @@ export default async function Recurring() {
             <section className="card overflow-hidden mt-3">{off.map((s) => row(s, "off"))}</section>
           </details>
         )}
-        <section className="rounded-3xl bg-plum text-white border border-white/10 p-6 space-y-3">
+        <section className="rounded-[22px] bg-plum text-white p-6 space-y-3">
           <div className="text-lg font-semibold">Mau mengurangi langganan?</div>
           <p className="text-sm text-white/75">Tanya broke AI mana yang jarang kamu pakai dan cara menghentikannya.</p>
-          <AskButton q="Langganan mana yang sebaiknya saya hentikan, dan bagaimana caranya?" className="inline-block bg-white text-plum rounded-full px-5 py-2 text-sm font-medium">Tanya broke AI</AskButton>
+          <AskButton q="Langganan mana yang sebaiknya saya hentikan, dan bagaimana caranya?" className="inline-block bg-lcd text-lcd-ink rounded-full px-5 py-2.5 text-sm font-semibold">Tanya broke AI</AskButton>
         </section>
       </div>
 

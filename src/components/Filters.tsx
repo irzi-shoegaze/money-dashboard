@@ -48,11 +48,12 @@ export function Filters({ categories, accounts, tags = [], today }: { categories
 
   return (
     <div className="space-y-3 relative z-20">
-    <div className={`card @2xl:!rounded-full !overflow-visible relative z-20 flex flex-wrap items-center gap-1 px-3 py-2 transition-opacity ${pending ? "opacity-70" : ""}`}>
-      <label className="flex items-center gap-2 flex-1 min-w-48 px-3 rounded-full focus-within:ring-2 focus-within:ring-brand/60">
-        <Search size={16} className="text-muted" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama toko atau orang" aria-label="Cari transaksi" className="flex-1 outline-none focus-visible:outline-none text-sm bg-transparent py-1.5" />
+    <div className={`relative z-20 md:bg-surface md:shadow-[var(--shadow-card)] md:!rounded-full flex flex-col md:flex-row md:items-center gap-3 md:gap-1 md:px-3 md:py-2 transition-opacity ${pending ? "opacity-70" : ""}`}>
+      <label className="flex items-center gap-2.5 md:flex-1 min-w-48 px-4 md:px-3 max-md:h-12 max-md:bg-surface rounded-2xl md:rounded-full focus-within:ring-2 focus-within:ring-brand/60">
+        <Search size={18} className="text-muted" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama toko atau orang" aria-label="Cari transaksi" className="flex-1 min-w-0 outline-none focus-visible:outline-none text-sm bg-transparent py-1.5" />
       </label>
+      <div className="scroll-x gap-2 md:gap-1 max-md:[&>div]:bg-surface max-md:[&>div]:rounded-full max-md:[&>div]:min-h-10">
       <Dropdown
         label="Rentang tanggal"
         value={custom ? "custom" : params.get("range") ?? ""}
@@ -102,6 +103,7 @@ export function Filters({ categories, accounts, tags = [], today }: { categories
           <X size={14} /> Hapus filter
         </button>
       )}
+      </div>
     </div>
     {custom && (
       <section className="card px-5 py-4">

@@ -179,7 +179,7 @@ export function ImportStatement({ accounts, locale, currency, link = false, trig
 
   return (
     <>
-      {trigger ? trigger(() => setOpen(true)) : <button onClick={() => setOpen(true)} className={link ? "inline-flex items-center gap-1 text-ink underline underline-offset-2 hover:opacity-70" : "btn inline-flex items-center gap-1.5"}>
+      {trigger ? trigger(() => setOpen(true)) : <button onClick={() => setOpen(true)} className={link ? "hit inline-flex items-center gap-1 text-ink underline underline-offset-2 hover:opacity-70" : "btn inline-flex items-center gap-1.5"}>
         <Upload size={14} /> Impor mutasi rekening
       </button>}
       {open && (

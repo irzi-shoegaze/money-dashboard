@@ -20,12 +20,12 @@ export function WeekCard() {
   const lines = (c.summary ? c.summary.split("\n").map((l) => l.replace(/^- /, "").trim()) : [...changeLines(c.facts, { $: money0 }), ...trackLines(c.facts, money0)]).filter(Boolean).slice(0, 4);
   if (!lines.length) return null;
   return (
-    <section className="card p-5 space-y-2.5">
+    <section className="card p-5 space-y-3">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-muted">Minggumu · {dateLabel(c.created_at.slice(0, 10), { month: "short", day: "numeric" })}</span>
+        <span className="section-label">Minggumu · {dateLabel(c.created_at.slice(0, 10), { month: "short", day: "numeric" })}</span>
         <AskButton q="Jelaskan minggu keuanganku: apa yang berubah, dan apa yang sebaiknya kulakukan?" className="text-sm text-muted hover:text-ink">Tanya soal ini</AskButton>
       </div>
-      <ul className="space-y-1.5 text-sm list-disc pl-5">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      <ul className="space-y-2 text-[15px] list-disc pl-5">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
     </section>
   );
 }

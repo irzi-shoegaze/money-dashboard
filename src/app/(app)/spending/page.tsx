@@ -158,6 +158,9 @@ export default async function Spending({ searchParams }: { searchParams: Promise
   const allOut = of(month, (r) => r.spend) + loansIn(month);
   const savedIn = (d: Date) => savedMonths.get(ymd(d).slice(0, 7)) ?? 0;
   const anySaved = months.some((d) => savedIn(d) >= 1);
+  // A year starts at the first month with anything in it, not at a row of zeros.
+  const from0 = n ? 0 : bars.findIndex((b) => b.v > 0 || b.income > 0);
+  if (from0 > 0) bars.splice(0, from0);
   const active = Math.max(1, bars.filter((b) => b.v > 0 || b.income > 0).length); // months before the first data don't drag the average down
 
   const byCat = new Map<string, { id: string; label: string; color: string; icon: string; v: number; prev: number }>();
@@ -186,96 +189,27 @@ export default async function Spending({ searchParams }: { searchParams: Promise
   const qs = (o: Record<string, string | undefined>) => "/spending?" + new URLSearchParams(Object.entries({ m, bills, span, ...o }).filter(([, v]) => v) as [string, string][]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-center gap-2">
+    <div className="space-y-5 md:space-y-6">
+      <div className="flex items-center justify-center gap-2 !mb-1">
         {offset > -59 ? (
-          <Link scroll={false} href={qs({ m: ymd(prevMonth).slice(0, 7) })} aria-label="Bulan sebelumnya" className="size-9 rounded-full border border-line grid place-items-center text-muted hover:text-ink row-hover"><ChevronLeft size={18} /></Link>
-        ) : <span className="size-9" />}
+          <Link scroll={false} href={qs({ m: ymd(prevMonth).slice(0, 7) })} aria-label="Bulan sebelumnya" className="size-11 rounded-full grid place-items-center text-muted hover:text-ink row-hover"><ChevronLeft size={18} /></Link>
+        ) : <span className="size-11" />}
         <span className="min-w-36 text-center font-medium tabular-nums">{dateLabel(month, { month: "long", year: "numeric" })}</span>
         {offset < 0 ? (
-          <Link scroll={false} href={qs({ m: offset === -1 ? "now" : ymd(monthStart(now, offset + 1)).slice(0, 7) })} aria-label="Bulan berikutnya" className="size-9 rounded-full border border-line grid place-items-center text-muted hover:text-ink row-hover"><ChevronRight size={18} /></Link>
-        ) : <span className="size-9" />}
+          <Link scroll={false} href={qs({ m: offset === -1 ? "now" : ymd(monthStart(now, offset + 1)).slice(0, 7) })} aria-label="Bulan berikutnya" className="size-11 rounded-full grid place-items-center text-muted hover:text-ink row-hover"><ChevronRight size={18} /></Link>
+        ) : <span className="size-11" />}
         {offset < -1 && <Link scroll={false} href={qs({ m: "now" })} className="text-sm text-muted hover:text-ink underline underline-offset-4 ml-1">Bulan ini</Link>}
       </div>
 
       <PageDates path="/spending" from="" to="" today={ymd(now)} />
 
-      <nav aria-label="Rentang yang ditampilkan" className="pill-tabs max-w-full overflow-x-auto">
-        {[
-          { label: String(now.getUTCFullYear()), on: !n && year === now.getUTCFullYear(), href: qs({ span: undefined, m: "now" }) },
-          { label: String(now.getUTCFullYear() - 1), on: !n && year === now.getUTCFullYear() - 1, href: qs({ span: undefined, m: `${now.getUTCFullYear() - 1}-12` }) },
-          { label: "12 bulan terakhir", on: n === 12, href: qs({ span: "12" }) },
-          { label: "6 bulan terakhir", on: n === 6, href: qs({ span: "6" }) },
-        ].map((t) => <Link key={t.label} scroll={false} href={t.href} aria-current={t.on ? "true" : undefined} className={`pill-tab !py-1 !px-3 whitespace-nowrap ${t.on ? "pill-tab-active" : ""}`}>{t.label}</Link>)}
-      </nav>
-
-      <section className="card px-4 @lg:px-8 pt-6 pb-5">
-        <MonthBars
-          bars={bars.map((b) => ({
-            key: ymd(b.d),
-            label: monthLabel(b.d),
-            v: b.v,
-            income: b.income,
-            active: ymd(b.d) === ymd(month),
-            href: qs({ m: ymd(b.d).slice(0, 7) }),
-          }))}
-        />
-      </section>
-
-      <div className="space-y-3">
-        <div className="section-label px-1">Per bulan</div>
-        <section className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-xs text-muted border-b border-line">
-                <th className="font-normal text-left pl-5 py-2.5">Bulan</th>
-                <th className="font-normal text-right px-3">Masuk</th>
-                <th className="font-normal text-right px-3">Keluar</th>
-                <th className="font-normal text-right px-3">Sisa</th>
-                {anySaved && <th className="font-normal text-right pr-5 pl-3">Ditabung</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {bars.map((b) => {
-                const left = b.income - b.v;
-                return (
-                  <tr key={ymd(b.d)} className="border-b border-line last:border-0 tabular">
-                    <td className="pl-5 py-3"><Link scroll={false} href={qs({ m: ymd(b.d).slice(0, 7) })} className="hover:underline underline-offset-2">{monthLabel(b.d)}</Link></td>
-                    <td className="text-right px-3">{money0(b.income)}</td>
-                    <td className="text-right px-3">{money0(b.v)}</td>
-                    <td className={`text-right px-3 font-medium ${left < 0 ? "text-bad" : ""}`}>{left < 0 ? "-" : ""}{money0(Math.abs(left))}</td>
-                    {anySaved && <td className="text-right pr-5 pl-3">{money0(savedIn(b.d))}</td>}
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr className="tabular font-medium border-t border-line">
-                <td className="pl-5 py-3">Total</td>
-                <td className="text-right px-3">{money0(sumOf(bars, (b) => b.income))}</td>
-                <td className="text-right px-3">{money0(sumOf(bars, (b) => b.v))}</td>
-                <td className={`text-right px-3 ${sumOf(bars, (b) => b.income - b.v) < 0 ? "text-bad" : ""}`}>{sumOf(bars, (b) => b.income - b.v) < 0 ? "-" : ""}{money0(Math.abs(sumOf(bars, (b) => b.income - b.v)))}</td>
-                {anySaved && <td className="text-right pr-5 pl-3">{money0(sumOf(bars, (b) => savedIn(b.d)))}</td>}
-              </tr>
-              <tr className="tabular text-muted border-t border-line">
-                <td className="pl-5 py-3">Rata-rata per bulan</td>
-                <td className="text-right px-3">{money0(sumOf(bars, (b) => b.income) / active)}</td>
-                <td className="text-right px-3">{money0(sumOf(bars, (b) => b.v) / active)}</td>
-                <td className="text-right px-3">{sumOf(bars, (b) => b.income - b.v) < 0 ? "-" : ""}{money0(Math.abs(sumOf(bars, (b) => b.income - b.v)) / active)}</td>
-                {anySaved && <td className="text-right pr-5 pl-3">{money0(sumOf(bars, (b) => savedIn(b.d)) / active)}</td>}
-              </tr>
-            </tfoot>
-          </table>
-        </section>
-      </div>
-
       <div className="grid grid-cols-1 gap-6 @5xl:grid-cols-[1.6fr_1fr] items-start">
         <div className="space-y-6">
         <div className="space-y-3">
           <div className="section-label px-1">Rincian pengeluaran</div>
-          <section className="card p-6 space-y-6">
+          <section className="card p-5 md:p-6 space-y-6">
             <div className="flex justify-end">
-              <Link scroll={false} href={qs({ bills: includeBills ? "0" : undefined })} className="flex items-center gap-2 text-sm">
+              <Link scroll={false} href={qs({ bills: includeBills ? "0" : undefined })} className="hit flex items-center gap-2 text-sm">
                 Termasuk tagihan tetap
                 <span className={`w-10 h-6 rounded-full p-0.5 transition ${includeBills ? "bg-good" : "bg-line"}`}>
                   <span className={`block size-5 rounded-full bg-white shadow transition ${includeBills ? "translate-x-4" : ""}`} />
@@ -341,6 +275,76 @@ export default async function Spending({ searchParams }: { searchParams: Promise
             </div>
           )}
         </div>
+      </div>
+
+      <h2 className="section-label px-1 pt-2">Dari bulan ke bulan</h2>
+      <nav aria-label="Rentang yang ditampilkan" className="pill-tabs max-w-full overflow-x-auto">
+        {[
+          { label: String(now.getUTCFullYear()), on: !n && year === now.getUTCFullYear(), href: qs({ span: undefined, m: "now" }) },
+          { label: String(now.getUTCFullYear() - 1), on: !n && year === now.getUTCFullYear() - 1, href: qs({ span: undefined, m: `${now.getUTCFullYear() - 1}-12` }) },
+          { label: "12 bulan", on: n === 12, href: qs({ span: "12" }) },
+          { label: "6 bulan", on: n === 6, href: qs({ span: "6" }) },
+        ].map((t) => <Link key={t.label} scroll={false} href={t.href} aria-current={t.on ? "true" : undefined} className={`pill-tab !py-1 !px-3 whitespace-nowrap ${t.on ? "pill-tab-active" : ""}`}>{t.label}</Link>)}
+      </nav>
+
+      <section className="card px-4 @lg:px-8 pt-6 pb-5">
+        <MonthBars
+          bars={bars.map((b) => ({
+            key: ymd(b.d),
+            label: monthLabel(b.d),
+            v: b.v,
+            income: b.income,
+            active: ymd(b.d) === ymd(month),
+            href: qs({ m: ymd(b.d).slice(0, 7) }),
+          }))}
+        />
+      </section>
+
+      <div className="space-y-3">
+        <div className="section-label px-1">Per bulan</div>
+        <section className="card overflow-x-auto">
+          <table className="w-full text-[13px] @md:text-sm">
+            <thead>
+              <tr className="text-xs text-muted border-b border-line">
+                <th className="font-normal text-left pl-4 @md:pl-5 py-2.5">Bulan</th>
+                <th className="font-normal text-right px-1.5 @md:px-3 last-of-type:pr-4 whitespace-nowrap">Masuk</th>
+                <th className="font-normal text-right px-1.5 @md:px-3 last-of-type:pr-4 whitespace-nowrap">Keluar</th>
+                <th className="font-normal text-right px-1.5 @md:px-3 last-of-type:pr-4 whitespace-nowrap">Sisa</th>
+                {anySaved && <th className="hidden @2xl:table-cell font-normal text-right pr-5 pl-3">Ditabung</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {bars.map((b) => {
+                const left = b.income - b.v;
+                return (
+                  <tr key={ymd(b.d)} className="border-b border-line last:border-0 tabular">
+                    <td className="pl-4 @md:pl-5 py-3"><Link scroll={false} href={qs({ m: ymd(b.d).slice(0, 7) })} className="hover:underline underline-offset-2">{monthLabel(b.d)}</Link></td>
+                    <td className="text-right px-1.5 @md:px-3 last-of-type:pr-4 whitespace-nowrap">{money0(b.income)}</td>
+                    <td className="text-right px-1.5 @md:px-3 last-of-type:pr-4 whitespace-nowrap">{money0(b.v)}</td>
+                    <td className={`text-right px-1.5 @md:px-3 last-of-type:pr-4 whitespace-nowrap font-medium ${left < 0 ? "text-bad" : ""}`}>{left < 0 ? "-" : ""}{money0(Math.abs(left))}</td>
+                    {anySaved && <td className="hidden @2xl:table-cell text-right pr-5 pl-3">{money0(savedIn(b.d))}</td>}
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="tabular font-medium border-t border-line">
+                <td className="pl-4 @md:pl-5 py-3">Total</td>
+                <td className="text-right px-1.5 @md:px-3 last-of-type:pr-4 whitespace-nowrap">{money0(sumOf(bars, (b) => b.income))}</td>
+                <td className="text-right px-1.5 @md:px-3 last-of-type:pr-4 whitespace-nowrap">{money0(sumOf(bars, (b) => b.v))}</td>
+                <td className={`text-right px-1.5 @md:px-3 last-of-type:pr-4 whitespace-nowrap ${sumOf(bars, (b) => b.income - b.v) < 0 ? "text-bad" : ""}`}>{sumOf(bars, (b) => b.income - b.v) < 0 ? "-" : ""}{money0(Math.abs(sumOf(bars, (b) => b.income - b.v)))}</td>
+                {anySaved && <td className="hidden @2xl:table-cell text-right pr-5 pl-3">{money0(sumOf(bars, (b) => savedIn(b.d)))}</td>}
+              </tr>
+              <tr className="tabular text-muted border-t border-line">
+                <td className="pl-4 py-3">Rata-rata</td>
+                <td className="text-right px-1.5 @md:px-3 last-of-type:pr-4 whitespace-nowrap">{money0(sumOf(bars, (b) => b.income) / active)}</td>
+                <td className="text-right px-1.5 @md:px-3 last-of-type:pr-4 whitespace-nowrap">{money0(sumOf(bars, (b) => b.v) / active)}</td>
+                <td className="text-right px-1.5 @md:px-3 last-of-type:pr-4 whitespace-nowrap">{sumOf(bars, (b) => b.income - b.v) < 0 ? "-" : ""}{money0(Math.abs(sumOf(bars, (b) => b.income - b.v)) / active)}</td>
+                {anySaved && <td className="hidden @2xl:table-cell text-right pr-5 pl-3">{money0(sumOf(bars, (b) => savedIn(b.d)) / active)}</td>}
+              </tr>
+            </tfoot>
+          </table>
+        </section>
       </div>
     </div>
   );

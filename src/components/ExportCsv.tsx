@@ -31,5 +31,5 @@ export function ExportCsv() {
       setBusy(false);
     }
   }
-  return <button type="button" onClick={run} disabled={busy} title="Semua transaksimu, tanpa foto struk" className="text-ink underline underline-offset-2 hover:opacity-70 disabled:opacity-50">{busy ? "Menyiapkan..." : "Ekspor CSV"}</button>;
+  return <button type="button" onClick={run} disabled={busy} title="Semua transaksimu, tanpa foto struk" className="hit text-ink underline underline-offset-2 hover:opacity-70 disabled:opacity-50">{busy ? "Menyiapkan..." : "Ekspor CSV"}</button>;
 }

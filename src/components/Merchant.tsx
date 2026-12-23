@@ -6,13 +6,13 @@ import { isGeneric, logoFor } from "@/lib/logos";
 // icon: the row's category icon key. small: a 16px mark beside text (issuer names), not a row avatar.
 export function Merchant({ name, logo, color, icon, small }: { name: string; logo?: string | null; color?: string | null; icon?: string | null; small?: boolean }) {
   const src = logo || logoFor(name);
-  const size = small ? "size-4" : "size-8";
+  const size = small ? "size-4" : "size-9";
   if (src) return <img src={src} alt="" className={`${size} rounded-full border border-line bg-white object-cover shrink-0`} />;
   if (small) return null;
-  if (isGeneric(name, icon)) return <CategoryIcon icon={icon} color={color} />;
+  if (isGeneric(name, icon)) return <CategoryIcon icon={icon} color={color} size={36} />;
   return (
     <span
-      className="size-8 rounded-full grid place-items-center text-xs font-semibold text-white shrink-0"
+      className="size-9 rounded-full grid place-items-center text-sm font-semibold text-white shrink-0"
       style={{ background: color ?? "#78716c" }}
     >
       {name.slice(0, 1).toUpperCase()}

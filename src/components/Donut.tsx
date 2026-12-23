@@ -115,7 +115,7 @@ export function Breakdown({ slices, total, change, prevLabel, monthParam }: { sl
                   <div className="font-medium">{c.label}</div>
                   <div className="text-xs text-muted">{pct(c.v)}% dari pengeluaran</div>
                 </div>
-                <span className={`hidden @md:inline text-xs tabular ${delta > 0 ? "text-bad" : "text-good"}`}>{delta > 0 ? "↑" : "↓"} {money0(Math.abs(delta))}</span>
+                <span className={`hidden @md:inline text-xs tabular ${delta > 0 ? "text-bad" : "text-good"}`}>{Math.abs(delta) < 1 ? "" : `${delta > 0 ? "↑" : "↓"} ${money0(Math.abs(delta))}`}</span>
                 <span className="min-w-24 text-right tabular font-medium">{money(c.v)}</span>
               </Link>
             </li>

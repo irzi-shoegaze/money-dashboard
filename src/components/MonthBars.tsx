@@ -48,7 +48,7 @@ export function MonthBars({ bars }: { bars: Bar[] }) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="card-title">Pemasukan vs pengeluaran</div>
       <div className="flex gap-4 text-xs text-muted">
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--good)" }} />Masuk</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--chart-in)" }} />Masuk</span>
         <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "var(--chart)" }} />Keluar</span>
       </div>
     </div>
@@ -64,14 +64,14 @@ export function MonthBars({ bars }: { bars: Bar[] }) {
             onPointerEnter={() => setHover(b.key)}
             onFocus={() => setHover(b.key)}
             aria-label={`${b.label}: masuk ${money(b.income)}, keluar ${money(b.v)}`}
-            className="group relative flex-1 flex flex-col items-center gap-2 h-full justify-end rounded-xl"
+            className="group relative flex-1 min-w-0 flex flex-col items-center gap-2 h-full justify-end rounded-xl"
           >
-            <span data-val className={`text-[10px] @lg:text-[11px] tabular whitespace-nowrap transition-colors duration-150 ${b.income - b.v < 0 ? "text-bad" : lit ? "text-ink font-medium" : "text-muted"}`}>{b.v || b.income ? `${b.income - b.v < 0 ? "-" : "+"}${short(Math.abs(b.income - b.v))}` : ""}</span>
+            <span data-val className={`${bars.length > 6 ? "hidden @lg:block" : ""} text-[11px] tabular whitespace-nowrap transition-colors duration-150 ${b.income - b.v < 0 ? "text-bad" : lit ? "text-ink font-medium" : "text-muted"}`}>{b.v || b.income ? `${b.income - b.v < 0 ? "-" : "+"}${short(Math.abs(b.income - b.v))}` : ""}</span>
             <div className="w-full max-w-16 flex-1 flex items-end gap-0.5">
               <div
                 data-in
                 className="flex-1 rounded-t-lg transition-opacity duration-150"
-                style={{ height: `${(b.income / max) * 100}%`, minHeight: b.income ? 2 : 0, background: "var(--good)", opacity: dim ? 0.3 : lit ? 1 : 0.55 }}
+                style={{ height: `${(b.income / max) * 100}%`, minHeight: b.income ? 2 : 0, background: "var(--chart-in)", opacity: dim ? 0.3 : lit ? 1 : 0.55 }}
               />
               <div
                 data-bar
@@ -84,7 +84,7 @@ export function MonthBars({ bars }: { bars: Bar[] }) {
                 }}
               />
             </div>
-            <span className={`text-xs px-2 py-0.5 rounded-md transition-colors duration-150 ${b.active ? "bg-ink text-on-ink" : lit ? "bg-canvas text-ink" : "text-muted"}`}>{b.label}</span>
+            <span className={`text-xs px-1 @lg:px-2 py-0.5 rounded-md transition-colors duration-150 ${b.active ? "bg-ink text-on-ink" : lit ? "bg-canvas text-ink" : "text-muted"}`}>{b.label}</span>
             {hover === b.key && (b.v > 0 || b.income > 0) && (
               <span className="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap bg-ink text-on-ink text-[11px] rounded-lg px-2.5 py-1 shadow-lg pointer-events-none z-10">
                 {money0(b.income)} masuk · {money0(b.v)} keluar

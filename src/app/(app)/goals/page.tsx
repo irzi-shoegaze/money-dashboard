@@ -70,10 +70,10 @@ function GoalCard({ g }: { g: GoalView }) {
       </div>
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="text-2xl font-semibold tabular tracking-[-0.02em]">{money(p.saved)}</span>
+          <span className="text-[28px] leading-tight font-bold tabular tracking-[-0.03em]">{money(p.saved)}</span>
           <span className="tabular font-medium">{p.percent}%</span>
         </div>
-        <div className="h-2 rounded-full bg-line overflow-hidden" role="progressbar" aria-label={`Progres ${g.name}`} aria-valuenow={p.percent} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-2.5 rounded-full bg-line overflow-hidden" role="progressbar" aria-label={`Progres ${g.name}`} aria-valuenow={p.percent} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full rounded-full" style={{ width: `${p.percent}%`, background: g.color }} />
         </div>
         <p className="text-sm text-muted">dari {money(g.target)}{p.reached ? "" : `, kurang ${money(p.left)}`}</p>

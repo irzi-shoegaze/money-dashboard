@@ -12,17 +12,17 @@ export function AccountToggle({ id, included, name }: { id: string; included: bo
     <button
       role="switch"
       aria-checked={on}
-      aria-label={`Include ${name} in totals`}
-      title={on ? "Included in totals" : "Hidden from totals"}
+      aria-label={`Hitung ${name} di total`}
+      title={on ? "Dihitung di total" : "Tidak dihitung di total"}
       onClick={async () => {
         const next = !on;
         setOn(next);
         // RLS blocks with 0 rows, not an error.
         const { data, error } = await createClient().from("accounts").update({ included: next }).eq("id", id).select("id");
-        if (error || !data?.length) return setOn(!next), toast("Couldn't save that. Try again.");
+        if (error || !data?.length) return setOn(!next), toast("Gagal menyimpan. Coba lagi.");
         router.refresh();
       }}
-      className={`w-10 h-6 rounded-full p-0.5 shrink-0 transition ${on ? "bg-good" : "bg-line"}`}
+      className={`hit w-10 h-6 rounded-full p-0.5 shrink-0 transition ${on ? "bg-good" : "bg-line"}`}
     >
       <span className={`block size-5 rounded-full bg-white shadow transition ${on ? "translate-x-4" : ""}`} />
     </button>

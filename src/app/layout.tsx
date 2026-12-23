@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
 import "./globals.css";
 
@@ -10,6 +10,12 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "broke", statusBarStyle: "default" },
   // Next only writes the newer "mobile-web-app-capable"; older iPhones read this one.
   other: { "apple-mobile-web-app-capable": "yes" },
+};
+
+// cover: the page reaches under the home indicator, and the tab bar pads itself for it.
+export const viewport: Viewport = {
+  width: "device-width", initialScale: 1, viewportFit: "cover",
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#eff1ea" }, { media: "(prefers-color-scheme: dark)", color: "#11130d" }],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

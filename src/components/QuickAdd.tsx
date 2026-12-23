@@ -1,11 +1,11 @@
 "use client";
 
-import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Dropdown } from "@/components/Dropdown";
 import { Modal } from "@/components/Modal";
 import { useMoney } from "@/components/Money";
+import { ReceiptCapture } from "@/components/ReceiptCapture";
 import { categoryOptions } from "@/components/RuleForm";
 import { toast } from "@/components/Toast";
 import type { Category } from "@/lib/data";
@@ -32,20 +32,8 @@ async function load(): Promise<Data> {
   return { accounts: a.data as Acct[], cats: c.data as Category[], past };
 }
 
-/** The + button: type "kopi 25rb", check the line under it, save. On a phone it floats above the menu; on a computer it's in the sidebar. */
-export function QuickAdd() {
-  const [open, setOpen] = useState(false);
-  const show = () => setOpen(true);
-  return (
-    <>
-      <button type="button" onClick={show} className="hidden md:inline-flex btn-primary items-center justify-center gap-1.5 mx-2"><Plus size={16} aria-hidden /> Catat cepat</button>
-      <button type="button" onClick={show} aria-label="Catat cepat" className="md:hidden fixed z-30 right-4 bottom-[calc(76px+env(safe-area-inset-bottom))] size-14 grid place-items-center !rounded-full bg-ink text-on-ink shadow-[0_8px_20px_-6px_#00000066]"><Plus size={26} aria-hidden /></button>
-      {open && <QuickForm onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-function QuickForm({ onClose }: { onClose: () => void }) {
+/** The + key: type "kopi 25rb", check the line under it, save. Or start from a photo of the receipt. */
+export function QuickForm({ onClose }: { onClose: () => void }) {
   const { money, dayLabel, currency } = useMoney();
   const router = useRouter();
   const [text, setText] = useState("");
@@ -97,12 +85,12 @@ function QuickForm({ onClose }: { onClose: () => void }) {
     <Modal label="Catat cepat" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <label className="block space-y-1.5">
-          <span className="card-title">Catat cepat</span>
-          <input data-autofocus value={text} onChange={(e) => { setText(e.target.value); setErr(""); }} placeholder="kopi 25rb" autoComplete="off" autoCapitalize="none" enterKeyHint="done" className="select !text-lg" />
+          <span className="block card-title">Catat cepat</span>
+          <input data-autofocus value={text} onChange={(e) => { setText(e.target.value); setErr(""); }} placeholder="kopi 25rb" autoComplete="off" autoCapitalize="none" enterKeyHint="done" className="select !rounded-2xl !px-4 !py-3.5 !text-xl font-medium" />
         </label>
         {q ? (
           <div aria-live="polite">
-            <p className="text-2xl font-semibold tabular tracking-[-0.02em]">{money(q.amount)}</p>
+            <p className="text-[34px] leading-tight font-bold tabular tracking-[-0.03em]">{money(q.amount)}</p>
             <p className="text-sm text-muted">{q.out ? "Uang keluar" : "Uang masuk"}{q.name ? ` · ${q.name}` : ""} · {q.date === today() ? "Hari ini" : dayLabel(q.date)}</p>
           </div>
         ) : <p className="text-sm text-muted">Contoh: bensin 50rb kemarin, gaji 5jt, makan siang 32.000.</p>}
@@ -113,8 +101,10 @@ function QuickForm({ onClose }: { onClose: () => void }) {
           </div>
         )}
         {err && <p role="alert" className="text-sm text-bad">{err}</p>}
-        <button disabled={busy || !data} className="btn-primary w-full !py-2.5">{busy ? "Menyimpan..." : "Simpan"}</button>
+        <button disabled={busy || !data} className="btn-primary w-full !py-3.5 !text-base">{busy ? "Menyimpan..." : "Simpan"}</button>
       </form>
+      {/* Outside the form: its own fields must not submit this one. */}
+      {data && !text && <div className="mt-3 [&_button]:w-full [&_button]:justify-center"><ReceiptCapture accounts={accounts.map((a) => ({ id: a.id, label: a.custom_name || a.name }))} cats={data.cats} photoOnly onClose={onClose} /></div>}
     </Modal>
   );
 }

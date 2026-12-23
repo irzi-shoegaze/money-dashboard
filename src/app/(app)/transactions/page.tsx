@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { EmptyBank } from "@/components/EmptyBank";
 import { ExportCsv } from "@/components/ExportCsv";
 import { Filters } from "@/components/Filters";
@@ -9,8 +10,8 @@ import { ReceiptCapture } from "@/components/ReceiptCapture";
 import { TxnRow } from "@/components/TxnRow";
 import { pairTransfers } from "@/lib/transfers";
 import { countryOf } from "@/lib/countries";
-import { accountName, allTags, categories, getUser, today, TXN_DETAIL, withAccountNames, type Txn } from "@/lib/data";
-import { money, ymd } from "@/lib/format";
+import { accountName, allTags, categories, getUser, isSpend, myPart, today, TXN_DETAIL, withAccountNames, type Txn } from "@/lib/data";
+import { dayLabel, money, ymd } from "@/lib/format";
 import { fetchChecks } from "@/lib/unsure";
 
 type Search = { q?: string; category?: string; account?: string; range?: string; from?: string; to?: string; tag?: string; limit?: string };
@@ -74,8 +75,16 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
       </EmptyBank>
     );
 
+  // Grouped by day. A row dated after today (banks date in UTC) goes under today.
+  const day = ymd(now), yesterday = ymd(new Date(now.getTime() - 864e5));
+  const days = new Map<string, Txn[]>();
+  for (const t of txns.filter((t) => !pairs.hidden.has(t.id))) {
+    const d = t.date > day ? day : t.date;
+    days.set(d, [...(days.get(d) ?? []), t]);
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {checks.total > 0 && <CategoryCheck initial={checks as Checks} cats={cats} closed />}
       <Filters
         today={ymd(now)}
@@ -84,32 +93,39 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
         tags={tags}
       />
 
-      <div className="px-1"><ReceiptCapture accounts={own} cats={cats} primary /></div>
+      <ReceiptCapture accounts={own} cats={cats} queueOnly />
 
-      <div className="flex flex-wrap justify-between gap-2 px-1 text-sm text-muted">
-        <span>{count ?? 0} transaksi{count && count > txns.length ? `, tampil ${txns.length}` : ""}</span>
-        <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {!!txns.length && <span className="tabular" title="Akunmu sendiri, tanpa transfer dan transaksi yang disembunyikan">{shared ? "Milikmu: " : ""}{money(out)} keluar · <span className="text-good">{money(inn)} masuk</span></span>}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-1">
+        <p className="text-[15px] tabular" title="Akunmu sendiri, tanpa transfer dan transaksi yang disembunyikan">
+          {shared ? "Milikmu: " : ""}<span className="font-semibold">{money(out)}</span> keluar, <span className="font-semibold text-good">{money(inn)}</span> masuk
+          <span className="block text-[13px] text-muted">{count ?? 0} transaksi{count && count > txns.length ? `, tampil ${txns.length}` : ""}</span>
+        </p>
+        <div className="scroll-x gap-x-5 text-[15px] max-md:min-h-11 whitespace-nowrap">
           <AddTransaction accounts={own} cats={cats} allTags={tags} />
           <ImportStatement link accounts={ownManual} locale={country.locale} currency={country.currency} />
           <ExportCsv />
-          <Link href="/transactions/rules" className="text-ink underline underline-offset-2 hover:opacity-70">Aturan</Link>
-        </span>
+          <Link href="/transactions/rules" className="hit text-ink underline underline-offset-2 hover:opacity-70">Aturan</Link>
+        </div>
       </div>
 
       <div className="card overflow-clip">
         <table className="w-full text-[15px]">
-          <thead className="sticky top-0 bg-surface z-10">
-            <tr className="text-left text-xs text-muted border-b border-line">
-              <th className="pl-4 @2xl:pl-6 pr-2 py-4 font-medium w-16">Tanggal</th>
-              <th className="px-2 py-4 font-medium">Nama</th>
-              <th className="px-2 py-4 font-medium hidden @2xl:table-cell">Kategori</th>
-              <th className="px-2 py-4 font-medium hidden @2xl:table-cell">Aksi</th>
-              <th className="pl-2 pr-4 @2xl:pr-6 py-4 font-medium text-right">Jumlah</th>
-            </tr>
-          </thead>
+          <thead className="sr-only"><tr><th>Nama</th><th>Kategori</th><th>Aksi</th><th>Jumlah</th></tr></thead>
           <tbody>
-            {txns.filter((t) => !pairs.hidden.has(t.id)).map((t) => <TxnRow key={t.id} t={t} cats={cats} allTags={tags} goals={(goals ?? []) as { id: string; name: string }[]} to={pairs.to.get(t.id)} />)}
+            {[...days].map(([d, list]) => {
+              const mine = list.filter((t) => isSpend(t) && !t.account?.owner_label);
+              return (
+                <Fragment key={d}>
+                  <tr>
+                    <th colSpan={4} scope="colgroup" className="sticky top-14 md:top-0 z-10 bg-surface pl-4 @2xl:pl-6 pr-4 @2xl:pr-6 pt-4 pb-1.5 text-[13px] font-medium text-muted">
+                      <span className="flex justify-between gap-3"><span>{d === day ? "Hari ini" : d === yesterday ? "Kemarin" : dayLabel(d)}</span>
+                        {mine.length > 1 && !mine.some((t) => t.currency) && <span className="tabular font-normal">{money(mine.reduce((n, t) => n + myPart(t), 0))}</span>}</span>
+                    </th>
+                  </tr>
+                  {list.map((t) => <TxnRow key={t.id} t={t} cats={cats} allTags={tags} goals={(goals ?? []) as { id: string; name: string }[]} to={pairs.to.get(t.id)} />)}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
         {!txns.length && (

@@ -20,7 +20,7 @@ import { useMoney } from "@/components/Money";
 type Patch = Partial<Pick<Txn, "category_id" | "note" | "ignored" | "tags">> & { checked_at?: string };
 
 export function TxnRow({ t, cats, allTags = [], goals = [], to }: { t: Txn; cats: Category[]; allTags?: string[]; goals?: { id: string; name: string }[]; to?: string }) {
-  const { dayLabel, dateLabel, money, signed } = useMoney();
+  const { dayLabel, money, signed } = useMoney();
   const router = useRouter();
   const [ignored, setIgnored] = useState(t.ignored);
   const [noteOpen, setNoteOpen] = useState(!!t.note);
@@ -128,17 +128,17 @@ export function TxnRow({ t, cats, allTags = [], goals = [], to }: { t: Txn; cats
   return (
     <tr
       onClick={(e) => !(e.target as HTMLElement).closest("input,button,select,dialog") && setSheet(true)}
-      className={`row-hover cursor-pointer border-b border-line last:border-0 ${ignored ? "text-muted" : ""}`}
+      className={`row-hover cursor-pointer ${ignored ? "text-muted" : ""}`}
     >
-      <td className="pl-4 @2xl:pl-6 pr-2 py-3 tabular">{dateLabel(t.date, { month: "numeric", day: "numeric" })}</td>
-      <td className="px-2 py-3">
+      <td className="pl-4 @2xl:pl-6 pr-2 py-2.5 w-full max-w-0 @2xl:w-auto @2xl:max-w-none">
         <div className="flex items-center gap-3">
           <Merchant name={name} logo={t.logo_url} color={cat?.color} icon={cat?.icon} />
           <div className="min-w-0">
-            <div className="truncate max-w-28 @md:max-w-48 @2xl:max-w-72">{name}</div>
+            <div className="truncate font-medium @2xl:max-w-72">{name}</div>
+            <div className="@2xl:hidden truncate text-[13px] text-muted">{label(catId)}{t.pending ? ", tertunda" : ""}</div>
             {to && <div className="text-xs text-muted">Ke {to}</div>}
             {t.my_amount != null && <div className="text-xs text-muted">Bagianmu {money(t.my_amount, t.currency)}</div>}
-            {(t.pending || t.manual) && <div className="text-xs text-muted">{t.pending ? "Tertunda" : mine ? "Dicatat sendiri" : `Dicatat ${t.account?.owner_label}`}</div>}
+            {(t.pending || t.manual) && <div className="hidden @2xl:block text-xs text-muted">{t.pending ? "Tertunda" : mine ? "Dicatat sendiri" : `Dicatat ${t.account?.owner_label}`}</div>}
             {!!tags.length && <div className="flex flex-wrap gap-1 mt-1">{tags.map((g) => <TagChip key={g} tag={g} />)}</div>}
             {!mine && t.note && <div className="mt-1 text-xs text-muted">{t.note}</div>}
             {mine && noteOpen && (
@@ -148,7 +148,7 @@ export function TxnRow({ t, cats, allTags = [], goals = [], to }: { t: Txn; cats
                 placeholder="Tambah catatan"
                 aria-label={`Catatan ${name}`}
                 onBlur={(e) => e.target.value !== (t.note ?? "") && (save({ note: e.target.value || null }, () => {}), toast("Catatan disimpan"))}
-                className="mt-1 text-xs border-b border-line focus:border-ink w-56 bg-transparent"
+                className="mt-1 text-xs border-b border-line focus:border-ink w-56 max-w-full bg-transparent"
               />
             )}
           </div>
@@ -184,7 +184,7 @@ export function TxnRow({ t, cats, allTags = [], goals = [], to }: { t: Txn; cats
           {t.manual && <button title="Hapus" aria-label={`Hapus ${name}`} onClick={remove} className="p-2.5 rounded-lg hover:bg-[var(--hover)] hover:text-bad"><Trash2 size={17} /></button>}
         </div>}
       </td>
-      <td className={`pl-2 pr-4 @2xl:pr-6 py-3 text-right tabular font-medium whitespace-nowrap ${t.amount < 0 ? "text-good" : ""} ${ignored ? "line-through text-muted" : ""}`}>
+      <td className={`pl-2 pr-4 @2xl:pr-6 py-2.5 text-right tabular font-semibold whitespace-nowrap ${t.amount < 0 ? "text-good" : ""} ${ignored ? "line-through text-muted" : ""}`}>
         {signed(t.amount, t.currency)}
         {sheet && renderSheet()}
       </td>

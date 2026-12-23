@@ -44,7 +44,7 @@ export function AddTransaction({ accounts, cats, allTags }: { accounts: Acct[]; 
 
   return (
     <>
-      <button onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-ink underline underline-offset-2 hover:opacity-70"><Plus size={14} /> Catat transaksi</button>
+      <button onClick={() => setOpen(true)} className="hit inline-flex items-center gap-1 text-ink underline underline-offset-2 hover:opacity-70"><Plus size={14} /> Catat transaksi</button>
       {open && (
         <Modal label="Catat transaksi" onClose={() => setOpen(false)}>
           <form onSubmit={submit} className="space-y-4">

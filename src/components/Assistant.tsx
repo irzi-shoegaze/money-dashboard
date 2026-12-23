@@ -146,7 +146,7 @@ export function AssistantProvider({ children, aiMode = "summary" }: { children: 
 
   return (
     <AssistantCtx.Provider value={ctx}>
-      <div className="min-h-screen bg-surface md:flex">
+      <div className="min-h-dvh bg-canvas md:flex">
         {children}
         {open && (
           <Panel
@@ -263,7 +263,7 @@ function Panel(props: {
       onCancel={(e) => (e.preventDefault(), close())}
       className="fixed inset-0 z-40 size-full max-w-none max-h-none bg-transparent text-inherit md:static md:inset-auto md:w-[420px] md:shrink-0 md:h-screen md:sticky md:top-0 md:py-3 md:pr-3"
     >
-      <div className="h-full bg-surface text-ink md:rounded-3xl md:border md:border-line md:shadow-[var(--shadow-card)] flex flex-col text-[14px] overflow-hidden">
+      <div className="h-full bg-surface text-ink md:rounded-3xl md:shadow-[var(--shadow-card)] flex flex-col text-[15px] md:text-[14px] overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
         <header className="flex items-center gap-2 pl-4 pr-2 h-14 border-b border-line shrink-0">
           <PhoneMark size={22} />
           <span className="font-semibold tracking-tight shrink-0">broke ai</span>
