@@ -7,6 +7,9 @@ const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "broke",
   description: "Ke mana uangmu pergi.",
+  appleWebApp: { capable: true, title: "broke", statusBarStyle: "default" },
+  // Next only writes the newer "mobile-web-app-capable"; older iPhones read this one.
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
