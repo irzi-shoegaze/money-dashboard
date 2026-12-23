@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { loadGoals } from "@/lib/goals-data";
 import { recentPay } from "@/lib/pay-data";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { CategoryCheck, type Checks } from "@/components/CategoryCheck";
 import { CountryBanner } from "@/components/CountryPicker";
 import { EmptyBank } from "@/components/EmptyBank";
@@ -11,14 +11,17 @@ import { PayFound } from "@/components/PayFound";
 import { PayQuestion } from "@/components/PayQuestion";
 import { ReceiptCapture } from "@/components/ReceiptCapture";
 import { PaySplit } from "@/components/PaySplit";
+import { SafeToday } from "@/components/SafeToday";
 import { SyncButton } from "@/components/PlaidButtons";
 import { TxnList } from "@/components/TxnList";
 import { WeekCard } from "@/components/WeekCard";
-import { categories, getUser, moneyByMonth, today, typicalMonthly, TXN_SELECT, withAccountNames, type Txn } from "@/lib/data";
+import { categories, getUser, moneyByMonth, spendByDay, today, typicalMonthly, TXN_SELECT, withAccountNames, type Txn } from "@/lib/data";
 import { dateLabel, moneyUnit, money0, monthStart, ymd } from "@/lib/format";
 import { ladder } from "@/lib/plan";
 import { myPlanFacts } from "@/lib/plan-facts";
 import { payGuess } from "@/lib/pay";
+import { safeToday } from "@/lib/safe-today";
+import type { Stream } from "@/lib/insights";
 import { moneyPicture } from "@/lib/steps";
 import { fetchChecks } from "@/lib/unsure";
 
@@ -51,10 +54,30 @@ async function AskPay({ profile }: { profile: Record<string, unknown> }) {
   return <section className="card p-5 space-y-3"><p className="font-medium">Berapa gajimu?</p><PayQuestion profile={profile} /></section>;
 }
 
+// Two cards read the goals; they load once.
+const goalsOf = cache(async (uid: string, today: string) => loadGoals((await getUser()).supabase, uid, today));
+
+type Balance = { type: string; subtype: string | null; current_balance: number | null; included: boolean };
+async function Safe({ uid, today, accts }: { uid: string; today: string; accts: Balance[] }) {
+  const { supabase } = await getUser();
+  const [{ data: streams, error }, { goals }, spent] = await Promise.all([
+    supabase.from("recurring").select("merchant_name, frequency, average_amount:home_average, next_date, is_income").eq("user_id", uid).eq("active", true).neq("status", "TOMBSTONED"),
+    goalsOf(uid, today),
+    spendByDay(supabase, today, today),
+  ]);
+  if (error) throw new Error(error.message);
+  const s = safeToday({
+    accts, today, unit: moneyUnit(), spentToday: spent.reduce((n, d) => n + d.spend, 0),
+    streams: ((streams ?? []) as unknown as Stream[]).map((x) => ({ ...x, average_amount: Number(x.average_amount) })),
+    goals: goals.filter((g) => !g.archived_at).map((g) => ({ need: g.progress.need, deposits: g.deposits })),
+  });
+  return s && <SafeToday s={s} />;
+}
+
 // Payday: how to split it. Then the goals, each with how far it is.
 async function Goals({ uid, today }: { uid: string; today: string }) {
   const { supabase } = await getUser();
-  const [{ goals, alloc }, typical] = await Promise.all([loadGoals(supabase, uid, today), typicalMonthly(supabase, uid, today)]);
+  const [{ goals, alloc }, typical] = await Promise.all([goalsOf(uid, today), typicalMonthly(supabase, uid, today)]);
   const pay = await recentPay(supabase, uid, today, typical?.income ?? null);
   const live = goals.filter((g) => !g.archived_at);
   return (
@@ -127,6 +150,8 @@ export default async function Dashboard() {
       {!!noRate?.length && <p className="card px-5 py-3 text-sm text-muted">Total belum termasuk uang dalam {(noRate as string[]).join(", ")}, karena kursnya belum tersedia.</p>}
 
       <div className="px-1"><ReceiptCapture accounts={own} cats={cats} primary /></div>
+
+      <Suspense fallback={<div className="card h-36" aria-hidden />}><Safe uid={uid} today={day} accts={accounts as unknown as Balance[]} /></Suspense>
 
       <section className={`card overflow-hidden grid grid-cols-2 ${tiles.length >= 4 ? "@3xl:grid-cols-4" : tiles.length === 3 ? "@3xl:grid-cols-3" : ""}`}>
         {tiles.map((t) => (

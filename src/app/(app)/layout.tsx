@@ -7,6 +7,7 @@ import { AssistantProvider } from "@/components/Assistant";
 import { Logo } from "@/components/Logo";
 import { MoneyProvider } from "@/components/Money";
 import { Nav, PageTitle, SectionTabs, ThemeToggle, TimeZoneCookie } from "@/components/Nav";
+import { QuickAdd } from "@/components/QuickAdd";
 import { countryOf } from "@/lib/countries";
 import { getUser, userTz } from "@/lib/data";
 import { fmtFor, todayIn } from "@/lib/format";
@@ -47,6 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {/* Settings lives on the gear, on the phone too (the phone bar has no room for it). */}
           <Link href="/settings" prefetch aria-label="Pengaturan" className="text-muted hover:text-ink"><Settings size={18} strokeWidth={1.6} /></Link>
         </div>
+        <QuickAdd />
         <Nav />
         <div className="hidden md:block mt-auto px-3 space-y-3">
           {update && <Link href="/settings#improve" className="block text-sm underline underline-offset-4">Ada versi baru broke</Link>}
@@ -56,7 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </aside>
       <div className="flex-1 min-w-0 md:py-3 md:pr-3">
         <header className="px-4 md:px-6 py-4 md:pt-2"><PageTitle today={today} /></header>
-        <main className="@container bg-canvas md:rounded-3xl px-4 md:px-6 pt-6 pb-24 md:pb-6 min-h-[calc(100vh-80px)]"><SectionTabs cards={cards} />{children}</main>
+        <main className="@container bg-canvas md:rounded-3xl px-4 md:px-6 pt-6 pb-40 md:pb-6 min-h-[calc(100vh-80px)]"><SectionTabs cards={cards} />{children}</main>
       </div>
     </AssistantProvider>
     </MoneyProvider>

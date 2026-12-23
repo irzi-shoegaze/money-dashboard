@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { pushOff } from "@/lib/push-device";
 import { createClient } from "@/utils/supabase/client";
 
 export function SignOut() {
@@ -9,6 +10,7 @@ export function SignOut() {
     <button
       className="btn text-xs"
       onClick={async () => {
+        await pushOff().catch(() => null);
         await createClient().auth.signOut();
         router.push("/login");
       }}

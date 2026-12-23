@@ -1,1 +1,1 @@
-{ "framework": "nextjs", "buildCommand": "node scripts/migrate.mjs && next build", "regions": ["dub1"] }
+{ "framework": "nextjs", "buildCommand": "node scripts/migrate.mjs && next build", "regions": ["dub1"], "crons": [{ "path": "/api/push/daily", "schedule": "0 1 * * *" }] }

@@ -1,4 +1,4 @@
-import { ChevronRight, Sparkles } from "lucide-react";
+import { Bell, ChevronRight, Sparkles } from "lucide-react";
 import { DonateLink } from "@/components/Donate";
 import Link from "next/link";
 
@@ -22,6 +22,11 @@ export default function More() {
       <Link href="/connect-ai" className="card-link flex items-center gap-3 px-6 py-4">
         <Sparkles size={18} className="text-muted shrink-0" />
         <span className="flex-1 font-medium">Hubungkan AI</span>
+        <ChevronRight size={18} className="text-muted shrink-0" />
+      </Link>
+      <Link href="/settings#notifications" className="card-link flex items-center gap-3 px-6 py-4">
+        <Bell size={18} className="text-muted shrink-0" />
+        <span className="flex-1 font-medium">Notifikasi</span>
         <ChevronRight size={18} className="text-muted shrink-0" />
       </Link>
       {/* The sidebar has this link too; on a phone, More is the only place. */}

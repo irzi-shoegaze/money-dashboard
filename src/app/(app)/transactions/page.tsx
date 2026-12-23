@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { EmptyBank } from "@/components/EmptyBank";
+import { ExportCsv } from "@/components/ExportCsv";
 import { Filters } from "@/components/Filters";
 import { ImportStatement } from "@/components/ImportStatement";
 import { CategoryCheck, type Checks } from "@/components/CategoryCheck";
@@ -91,6 +92,7 @@ export default async function Transactions({ searchParams }: { searchParams: Pro
           {!!txns.length && <span className="tabular" title="Akunmu sendiri, tanpa transfer dan transaksi yang disembunyikan">{shared ? "Milikmu: " : ""}{money(out)} keluar · <span className="text-good">{money(inn)} masuk</span></span>}
           <AddTransaction accounts={own} cats={cats} allTags={tags} />
           <ImportStatement link accounts={ownManual} locale={country.locale} currency={country.currency} />
+          <ExportCsv />
           <Link href="/transactions/rules" className="text-ink underline underline-offset-2 hover:opacity-70">Aturan</Link>
         </span>
       </div>

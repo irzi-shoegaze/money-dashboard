@@ -55,6 +55,10 @@ If you make something others would want, send a pull request.
 - **Tambah dari foto:** a receipt or QRIS screenshot becomes a transaction, after you check every field.
 - **Langganan:** repeating charges, what they cost a month, and only your part of shared ones.
 - **Target:** savings goals with a projection, and a suggested split when your pay comes in.
+- **Catat cepat:** type "kopi 25rb" and check the amount, category and date before saving. No AI.
+- **Aman dibelanjakan hari ini:** everyday money, minus card debt, bills and savings goals, per day until payday.
+- **Notifikasi:** once a day, only for a bill due soon or a budget running out. On an iPhone, add broke to the home screen first.
+- **Ekspor CSV:** all your transactions in one file, on the Transaksi page.
 - **Impor mutasi rekening:** CSV with Indonesian columns. No bank's format is assumed: check the columns, or map them yourself.
 
 Plaid isn't needed in Indonesia. Leave its keys empty.

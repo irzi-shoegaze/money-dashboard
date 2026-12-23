@@ -9,11 +9,10 @@ import { categoryOptions } from "@/components/RuleForm";
 import { TagEditor } from "@/components/Tags";
 import { toast } from "@/components/Toast";
 import type { Category } from "@/lib/data";
-import { createClient } from "@/utils/supabase/client";
+import { findRecurring, NEW_CASH, saveManual } from "@/lib/save-manual";
 import { useMoney } from "@/components/Money";
 
 type Acct = { id: string; label: string };
-const NEW_CASH = "__cash";
 const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
 
 // "Catat transaksi": cash, a bank Plaid can't reach, anything typed by hand. Saved with manual = true.
@@ -33,21 +32,10 @@ export function AddTransaction({ accounts, cats, allTags }: { accounts: Acct[]; 
     if (!amount) return setErr("Isi jumlahnya dulu.");
     setBusy(true);
     setErr("");
-    const supabase = createClient();
-    let account = f.account;
-    if (account === NEW_CASH) {
-      const { data, error } = await supabase.from("accounts").insert({ name: "Tunai", type: "depository", subtype: "cash", current_balance: 0, manual: true }).select("id").single();
-      if (error) return setBusy(false), setErr(/manual/.test(error.message) ? "Database perlu diperbarui dulu. Buka Setup." : "Gagal membuat akun tunai.");
-      account = data.id;
-    }
-    // Bank convention: positive = money out.
-    const { error } = await supabase.from("transactions").insert({
-      account_id: account, date: f.date, amount: f.out ? amount : -amount, name: f.name.trim(), merchant_name: f.name.trim(),
-      category_id: f.category || null, note: f.note.trim() || null, tags: f.tags, manual: true,
-    });
-    if (!error) await fetch("/api/recurring/find", { method: "POST" }).catch(() => null); // may be the next charge of something that repeats
+    const r = await saveManual({ account: f.account, date: f.date, amount, out: f.out, name: f.name.trim(), category: f.category || null, note: f.note.trim() || null, tags: f.tags });
+    if (!("error" in r)) await findRecurring();
     setBusy(false);
-    if (error) return setErr("Gagal menyimpan transaksi.");
+    if ("error" in r) return setErr(r.error);
     setOpen(false);
     setF(empty);
     toast(`${f.name.trim()} dicatat`);

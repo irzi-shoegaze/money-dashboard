@@ -1,6 +1,6 @@
 "use client";
 
-import { Wrench, Bot, Check, CircleAlert, X, Database, Landmark, Link2, Palette, RefreshCw, SlidersHorizontal, User, type LucideIcon } from "lucide-react";
+import { Wrench, Bell, Bot, Check, CircleAlert, X, Database, Landmark, Link2, Palette, RefreshCw, SlidersHorizontal, User, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { ClearMyData, ClearTestData, RemoveTest } from "@/components/ClearTestData";
 import { useRouter } from "next/navigation";
@@ -10,6 +10,7 @@ import { CountryField } from "@/components/CountryPicker";
 import { Dropdown } from "@/components/Dropdown";
 import { Modal } from "@/components/Modal";
 import { ThemeToggle } from "@/components/Nav";
+import { Notifications } from "@/components/Notifications";
 import { SignOut } from "@/components/SignOut";
 import { countryOf } from "@/lib/countries";
 import { bandLabel, creditOf, monthText } from "@/lib/credit";
@@ -20,7 +21,7 @@ import { createClient, updateMeta } from "@/utils/supabase/client";
 import { Body, ExtLink } from "../../setup/SetupChecklist";
 import { Segmented } from "../../setup/SetupActions";
 
-type Group = "profile" | "banks" | "database" | "ai" | "referrals" | "appearance" | "advanced" | "improve";
+type Group = "profile" | "banks" | "database" | "ai" | "referrals" | "notifications" | "appearance" | "advanced" | "improve";
 type Mode = "sandbox" | "production";
 type Profile = Record<string, unknown> & { country?: string; currency?: string };
 
@@ -30,6 +31,7 @@ const NAV: { id: Group; label: string; icon: LucideIcon; what: string }[] = [
   { id: "database", label: "Database", icon: Database, what: "Supabase stores sign-ins and keeps each person's data private." },
   { id: "ai", label: "AI assistant", icon: Bot, what: "What answers when you ask broke about your money." },
   { id: "referrals", label: "Referral links", icon: Link2, what: "Your own links for the Cards page." },
+  { id: "notifications", label: "Notifikasi", icon: Bell, what: "Kabar soal tagihan dan budget, di perangkat ini." },
   { id: "appearance", label: "Appearance", icon: Palette, what: "How broke looks on this device." },
   { id: "advanced", label: "Advanced", icon: SlidersHorizontal, what: "Local model, Claude Code and testing shortcuts." },
   { id: "improve", label: "Improve broke", icon: Wrench, what: "broke is yours to change. Your AI app can do the coding." },
@@ -119,6 +121,11 @@ export function Settings({ signedIn, local, folder, repo, update, email, profile
         {failed && <p className="text-sm text-bad">Couldn&apos;t check what&apos;s connected. Is broke still running?</p>}
 
         {group === "profile" && <ProfileCards email={email} profile={profile} />}
+        {group === "notifications" && (
+          <Card title="Pengingat harian" what="Sekitar jam 8 pagi, hanya kalau ada yang perlu kamu tahu: tagihan besok, atau budget yang hampir habis atau terlewati. Nama dan jumlahnya bisa terlihat di layar kunci.">
+            <Notifications />
+          </Card>
+        )}
         {group === "appearance" && (
           <Card title="Theme" what="System follows your device. Saved in this browser.">
             <ThemeToggle />
